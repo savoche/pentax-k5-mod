@@ -51,3 +51,20 @@ Same name as the K-3 feature with the same purpose ([pentax-k3-mod](https://gith
 ### Known limits
 
 - Tested on one body with an AF lens (body at MF) and with a manual lens.
+
+## `shotcount`: shutter count on the version screen
+
+Switch the camera on while holding MENU (with no firmware file on the card). The version screen ("PENTAX K-5" /
+"VER:1.16") then shows the shutter count after the version: `VER:1.16 12345`. Same name as the K-3 feature, which shows
+the count in MENU › Firmware Info.
+
+### How it works
+
+- The version line is formatted by the firmware's sprintf 0x106E89DE at 0x105E6514 (version screen 0x105E6480, format
+  `VER:%d.%02d` at 0x10794FE4). That call goes through a small wrapper at 0x107D0600 (an unused area). For this format,
+  the wrapper passes its own format `VER:%d.%02d %d` and the shutter count as the extra (stack) argument, as the
+  screen's detailed variant does for its extra values, then jumps to sprintf. Other formats are passed through
+  unchanged.
+- The count is the second word of the camera data block the firmware copies from its flash data area to 0xC006C3E4 at
+  start-up (magic 0xA55A5AA5 at both ends). It is the count saved at the last power-off, so it equals the count of the
+  last picture. If the magic is missing, the line stays `VER:1.16`.

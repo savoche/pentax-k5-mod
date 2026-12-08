@@ -10,12 +10,13 @@ The output must not be redistributed: it contains Ricoh's firmware.
 import argparse
 import os
 
-from k5mod import loupe, zoom6
+from k5mod import loupe, shotcount, zoom6
 from k5mod.firmware import FW_NAME, Image, decrypt, read_official, sha256
 
 FEATURES = {
     'zoom6':   'Live View magnifier starts at 6x (6x, 4x, 2x, off)',
     'loupe':   'focus frame shown and movable in MF in Live View; the magnifier opens at the frame',
+    'shotcount': 'shutter count after the version on the MENU-at-power-on screen ("VER:1.16 12345")',
 }
 
 
@@ -25,6 +26,10 @@ def p_zoom6(img):
 
 def p_loupe(img):
     loupe.apply(img)
+
+
+def p_shotcount(img):
+    shotcount.apply(img)
 
 
 def main():

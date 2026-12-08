@@ -5,14 +5,19 @@ instruction by instruction with a disassembler and in a p-code emulator of the F
 function. This test makes sure the assembler still produces exactly them.
 """
 import _fw  # noqa: F401
-from k5mod import fr, loupe, zoom6
+from k5mod import fr, loupe, shotcount, zoom6
 
 MOVEW_HEX = ('1781170417059f8c1035d442971c07050704cf5d0240a800e204cf6d0240a810e23a9b0d03100140a800e2359b0101e1aa10'
              'e5319b0d03120140a800e22caa10e52a9b0d03040040ca8d1040cb8d10409b0d03080040cacd1040cbcd10409b0d030c0040'
              'cb0d1040cc0d10409b0d03100040cb4d1040cc4d1040c010ca8d1240cb8d124017041705c0159f8c1035d6ac971c07050704'
              '07819720')
+# shotcount wrapper + format string, as flashed in test 11 (2026-12-08; checked in the emulator with the camera's own
+# sprintf and a RAM snapshot of the body: "VER:1.16 12921")
+SHOTCOUNT_HEX = ('9f8c10794fe4aac5e30f9f8cc006c3e404cd9f80a55a5aa5aa0de306c04d00c014f09f85107d06309f8c106e89de970c'
+                 '5645523a25642e2530326420256400')
 n = 0
 assert loupe.build_movew().hex() == MOVEW_HEX; n += 1
+assert shotcount.build().hex() == SHOTCOUNT_HEX; n += 1
 
 # single instructions (FR manual encodings)
 CASES = [
@@ -28,7 +33,8 @@ CASES = [
     (lambda a: a.cmp('r1', 'r0'), 'aa10'),
     (lambda a: a.push('rp'), '1781'), (lambda a: a.pop('rp'), '0781'),
     (lambda a: a.push('r4'), '1704'), (lambda a: a.pop('r5'), '0705'),
-    (lambda a: a.call('r12'), '971c'), (lambda a: a.ret(), '9720'),
+    (lambda a: a.call('r12'), '971c'), (lambda a: a.ret(), '9720'), (lambda a: a.jmp('r12'), '970c'),
+    (lambda a: a.ld('r12', 'r13'), '04cd'), (lambda a: a.st('r0', 'r15'), '14f0'),
     (lambda a: a.mov('r5', 'r12'), '8b5c'),
 ]
 for f, exp in CASES:
@@ -40,6 +46,7 @@ assert a.finish().hex() == 'e002' + '9720' + 'e3fd', a.finish().hex(); n += 1
 # every patch site: original and new have the same length, sites don't overlap, nothing in the flash-writer block
 sites = [(zoom6.SITE, len(zoom6.NEW) // 2)] + [(x, len(o) // 2) for x, o, _, _ in loupe.FRAME_F5 + loupe.MF_BRANCHES]
 sites += [(c, 6) for c in loupe.MOVE_CALLERS] + [(loupe.MOVEW, len(loupe.build_movew()))]
+sites += [(shotcount.HOOK, 6), (shotcount.CAVE, len(shotcount.build()))]
 for x, o, nw, _ in loupe.FRAME_F5 + loupe.MF_BRANCHES:
     assert len(o) == len(nw)
 sites.sort()

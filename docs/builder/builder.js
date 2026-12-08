@@ -99,7 +99,7 @@
     });
   }
 
-  // selection: {features: ['zoom6', 'loupe']}. progress(msg) optional.
+  // selection: {features: ['zoom6', 'loupe', 'shotcount']}. progress(msg) optional.
   async function buildImage(fileBytes, manifest, selection, progress) {
     progress = progress || function () {};
     progress('Reading the file');

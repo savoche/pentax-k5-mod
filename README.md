@@ -13,6 +13,7 @@ Sister project of [pentax-k3-mod](https://github.com/savoche/pentax-k3-mod).
 |---|---|---|
 | `zoom6` | **Magnifier starts at 6x.** The Live View magnifier cycles 6x → 4x → 2x → off instead of 2x → 4x → 6x → off. | works |
 | `loupe` | **Focus frame in manual focus.** With a Live View AF method that has a movable focus frame, the frame is also shown in MF (body switch at MF, or a manual lens): hold OK to switch the 4-way keys to moving the frame (arrows as in AF), and the magnifier opens at the frame. The frame keeps its position when the magnifier closes and when you switch from AF to MF. AF behaves as before. | works |
+| `shotcount` | **Shutter count.** Switch the camera on while holding MENU (with no firmware file on the card): the version screen shows the shutter count after the version, `VER:1.16 12345`. It is the count saved at the last power-off, i.e. that of your last picture. Read-only. | works |
 
 Details and addresses: [docs/features.md](docs/features.md).
 
@@ -36,7 +37,7 @@ pip install -r requirements.txt
 # download k5_v116m.zip from Ricoh Imaging's K-5 firmware page, then:
 python build.py --fw k5_v116m.zip                      # all features -> build/fwdc209b.bin
 python build.py --list                                 # feature names
-python build.py --fw k5_v116m.zip --only loupe
+python build.py --fw k5_v116m.zip --only loupe,shotcount
 ```
 
 The builder checks the sha256 of the official file, refuses to patch any byte that isn't exactly
@@ -44,9 +45,11 @@ what it expects, writes new code only into unused (0xFF) areas, never touches th
 fixes the firmware checksum and round-trips the result. Builds of the official 1.16:
 
 ```
-all features (zoom6, loupe)         sha256 f82cea769fab79822d6b8cc35f06051437440fdea3972b3b082546f2950cfa47
+all features                        sha256 64963345876e05a9a92925471ad522c7a810ac0ec41f24fc10851e21f2102e0b
+zoom6 + loupe                       sha256 f82cea769fab79822d6b8cc35f06051437440fdea3972b3b082546f2950cfa47
 zoom6 only                          sha256 fc7c527c5ab2abd2ac98d74253a66e68f17e0f5bbfe4abd29562bdf0e8a174fb
 loupe only                          sha256 e653dc89034b5cc42d28ce3a35e8a1d4dc600dd143006ab58596fc09e3e72bd1
+shotcount only                      sha256 61c1dd56bac4b0cdeacfc3d7b0e5643ef6e82302e9ecc929c51dc43e086b337c
 ```
 
 ## Flash
@@ -67,7 +70,7 @@ python tests/test_build.py            # build.py gives the reference images abov
 python tests/test_web_builder.py      # browser builder == build.py; also needs node
 ```
 
-The FR code (one small wrapper) and every changed branch were checked during development in a p-code emulator of
+The FR code (two small wrappers) and every changed branch were checked during development in a p-code emulator of
 the Fujitsu FR CPU running the real firmware around them; that research setup is not part of this repository.
 
 ## Repository layout

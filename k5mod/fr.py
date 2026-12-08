@@ -47,6 +47,7 @@ class Asm:
     def push(s, ri): s.emit(h(0x1781) if ri == 'rp' else h(0x1700 | r(ri)))   # st Ri, @-r15
     def pop(s, ri): s.emit(h(0x0781) if ri == 'rp' else h(0x0700 | r(ri)))    # ld @r15+, Ri
     def call(s, ri): s.emit(h(0x9710 | r(ri)))                                # call @Ri
+    def jmp(s, ri): s.emit(h(0x9700 | r(ri)))                                 # jmp @Ri
     def ret(s): s.emit(h(0x9720))
 
     def b(s, cond, lab):
