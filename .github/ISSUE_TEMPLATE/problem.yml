@@ -1,0 +1,49 @@
+name: Problem with a build or on the camera
+description: Something doesn't build, or a feature doesn't behave as described.
+labels: [problem]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please don't attach firmware files (official or built) - they contain Ricoh's firmware.
+        If the camera won't start: remove the battery for a minute, then try flashing Ricoh's official 1.16.
+  - type: input
+    id: body
+    attributes:
+      label: Camera body
+      description: This project is for the original K-5 only (not K-5 II / K-5 IIs).
+      placeholder: K-5
+    validations:
+      required: true
+  - type: input
+    id: fwinfo
+    attributes:
+      label: Firmware version shown in the menu
+      placeholder: "1.16"
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Exact build command (or "browser builder")
+      placeholder: python build.py --fw k5_v116m.zip
+    validations:
+      required: true
+  - type: input
+    id: sha
+    attributes:
+      label: sha256 printed by the builder
+    validations:
+      required: true
+  - type: input
+    id: lens
+    attributes:
+      label: Lens(es) and relevant settings
+      placeholder: "DA 35 Limited, Live View, MF, AF method ..."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Steps to reproduce if you can.
+    validations:
+      required: true
