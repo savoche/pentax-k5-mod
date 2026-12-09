@@ -5,12 +5,16 @@ All addresses are in the main firmware image, loaded at 0x10000000 (file offset 
 
 ## `zoom6`: magnifier starts at 6x
 
+![zoom6: magnifier steps](images/zoom6.svg)
+
 The magnify button in Live View cycles 6x → 4x → 2x → off (stock: 2x → 4x → 6x → off). Case 0 of the zoom-step
 function 0x10358648 now steps `idx == 0 ? 3 : idx − 1` instead of `idx + 1 > max ? 0 : idx + 1`.
 
 ## `loupe`: focus frame in manual focus
 
 Same name as the K-3 feature with the same purpose ([pentax-k3-mod](https://github.com/savoche/pentax-k3-mod)); on the K-5 it uses the camera's own Live View focus frame.
+
+![loupe: focus frame and magnifier in manual focus](images/loupe.svg)
 
 ### What you get
 
@@ -57,6 +61,8 @@ Same name as the K-3 feature with the same purpose ([pentax-k3-mod](https://gith
 Switch the camera on while holding MENU (with no firmware file on the card). The version screen ("PENTAX K-5" /
 "VER:1.16") then shows the shutter count after the version: `VER:1.16 12345`. Same name as the K-3 feature, which shows
 the count in MENU › Firmware Info.
+
+![shotcount: shutter count on the version screen](images/shotcount.svg)
 
 ### How it works
 

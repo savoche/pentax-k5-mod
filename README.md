@@ -17,6 +17,14 @@ Sister project of [pentax-k3-mod](https://github.com/savoche/pentax-k3-mod).
 
 Details and addresses: [docs/features.md](docs/features.md).
 
+![loupe: focus frame and magnifier in manual focus](docs/images/loupe.svg)
+
+![zoom6: magnifier steps](docs/images/zoom6.svg)
+
+![shotcount: shutter count on the version screen](docs/images/shotcount.svg)
+
+*(Illustrations, not captures of the camera screen. The loupe scene is a photo by savoche, © all rights reserved; see [NOTICE.md](NOTICE.md).)*
+
 The camera keeps reporting version 1.16, and the updater screen shows the same version on both sides when you
 flash a modded image. Ricoh's official 1.16 can be flashed back at any time (the same version is accepted).
 

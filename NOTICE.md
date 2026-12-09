@@ -32,6 +32,11 @@ The builder (`k5mod/firmware.py`) only runs `pfwcrypt/pfwcrypt.py` as a subproce
 it would run any other external tool. The browser builder loads `pfwcrypt.js` as a separate script file and
 only calls its one function.
 
+## Photo in the documentation
+
+The photo used as the scene in `docs/images/loupe.svg` is © savoche, all rights reserved. It is not covered by the
+repository's license: it may be viewed as part of this repository, but not reused or redistributed separately.
+
 ## Disclaimer
 
 Use at your own risk. Flashing modified firmware may permanently damage your camera and void any
