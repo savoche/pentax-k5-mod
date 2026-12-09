@@ -23,7 +23,8 @@ def py_build(feats):
     return sha256(img.finish())
 
 
-cases = [list(B.FEATURES), list(B.FEATURES), ['zoom6'], ['loupe'], ['shotcount'], ['zoom6', 'loupe']]
+cases = [list(B.FEATURES), list(B.FEATURES), ['zoom6'], ['loupe'], ['shotcount'], ['lvfocal'], ['zoom6', 'loupe'],
+         ['zoom6', 'loupe', 'shotcount']]
 d = tempfile.mkdtemp()
 binp = os.path.join(d, 'fwdc209b.bin'); open(binp, 'wb').write(enc)
 zipp = os.path.join(d, 'k5_v116m.zip')

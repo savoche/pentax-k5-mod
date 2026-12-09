@@ -43,6 +43,12 @@ class Asm:
     def mov(s, rj, ri): s.emit(h(0x8B00 | r(rj) << 4 | r(ri)))         # mov Rj, Ri
     def cmp(s, rj, ri): s.emit(h(0xAA00 | r(rj) << 4 | r(ri)))         # flags of Ri - Rj
     def cmpi(s, i, ri): assert 0 <= i < 16; s.emit(h(0xA800 | i << 4 | r(ri)))
+    def addn(s, rj, ri): s.emit(h(0xA200 | r(rj) << 4 | r(ri)))        # addn Rj, Ri (Ri += Rj, flags kept)
+    def addni(s, i, ri): assert 0 <= i < 16; s.emit(h(0xA000 | i << 4 | r(ri)))   # addn #i, Ri
+    def subn(s, rj, ri): s.emit(h(0xAE00 | r(rj) << 4 | r(ri)))        # subn Rj, Ri (Ri -= Rj, flags kept)
+    def lsli(s, i, ri): assert 0 <= i < 16; s.emit(h(0xB400 | i << 4 | r(ri)))    # lsl #i, Ri
+    def extsh(s, ri): s.emit(h(0x97A0 | r(ri)))                        # extsh Ri
+    def addsp(s, n): assert n % 4 == 0 and -512 <= n < 512; s.emit(h(0xA300 | (n // 4) & 0xFF))   # addsp #n
 
     def push(s, ri): s.emit(h(0x1781) if ri == 'rp' else h(0x1700 | r(ri)))   # st Ri, @-r15
     def pop(s, ri): s.emit(h(0x0781) if ri == 'rp' else h(0x0700 | r(ri)))    # ld @r15+, Ri

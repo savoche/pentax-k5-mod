@@ -14,6 +14,7 @@ Sister project of [pentax-k3-mod](https://github.com/savoche/pentax-k3-mod).
 | `zoom6` | **Magnifier starts at 6x.** The Live View magnifier cycles 6x → 4x → 2x → off instead of 2x → 4x → 6x → off. | works |
 | `loupe` | **Focus frame in manual focus.** With a Live View AF method that has a movable focus frame, the frame is also shown in MF (body switch at MF, or a manual lens): hold OK to switch the 4-way keys to moving the frame (arrows as in AF), and the magnifier opens at the frame. The frame keeps its position when the magnifier closes and when you switch from AF to MF. AF behaves as before. | works |
 | `shotcount` | **Shutter count.** Switch the camera on while holding MENU (with no firmware file on the card): the version screen shows the shutter count after the version, `VER:1.16 12345`. It is the count saved at the last power-off, i.e. that of your last picture. Read-only. | works |
+| `lvfocal` | **Focal length in Live View.** The focal length is shown at the bottom left, just above the info line (`43mm`), and follows the zoom ring. With a lens that reports no focal length (manual lenses), it shows the focal length you entered for Shake Reduction. Hidden while the magnifier is on (the magnifier's `x6` label uses the same place). | works |
 
 Details and addresses: [docs/features.md](docs/features.md).
 
@@ -22,6 +23,8 @@ Details and addresses: [docs/features.md](docs/features.md).
 ![zoom6: magnifier steps](docs/images/zoom6.svg)
 
 ![shotcount: shutter count on the version screen](docs/images/shotcount.svg)
+
+![lvfocal: focal length in Live View](docs/images/lvfocal.svg)
 
 *(Illustrations, not captures of the camera screen. The loupe scene is a photo by savoche, © all rights reserved; see [NOTICE.md](NOTICE.md).)*
 
@@ -53,11 +56,13 @@ what it expects, writes new code only into unused (0xFF) areas, never touches th
 fixes the firmware checksum and round-trips the result. Builds of the official 1.16:
 
 ```
-all features                        sha256 64963345876e05a9a92925471ad522c7a810ac0ec41f24fc10851e21f2102e0b
+all features                        sha256 4e9c76d5427151576cb3dbdb120c6bb43760b5de130ddb98e936e4f23a2fe124
+zoom6 + loupe + shotcount           sha256 64963345876e05a9a92925471ad522c7a810ac0ec41f24fc10851e21f2102e0b
 zoom6 + loupe                       sha256 f82cea769fab79822d6b8cc35f06051437440fdea3972b3b082546f2950cfa47
 zoom6 only                          sha256 fc7c527c5ab2abd2ac98d74253a66e68f17e0f5bbfe4abd29562bdf0e8a174fb
 loupe only                          sha256 e653dc89034b5cc42d28ce3a35e8a1d4dc600dd143006ab58596fc09e3e72bd1
 shotcount only                      sha256 61c1dd56bac4b0cdeacfc3d7b0e5643ef6e82302e9ecc929c51dc43e086b337c
+lvfocal only                        sha256 81105dc271069e02efc5a5174043b36ecdbb0b37ed8d2766a97c57be43f2059b
 ```
 
 ## Flash

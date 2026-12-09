@@ -5,7 +5,7 @@ instruction by instruction with a disassembler and in a p-code emulator of the F
 function. This test makes sure the assembler still produces exactly them.
 """
 import _fw  # noqa: F401
-from k5mod import fr, loupe, shotcount, zoom6
+from k5mod import fr, loupe, lvfocal, shotcount, zoom6
 
 MOVEW_HEX = ('1781170417059f8c1035d442971c07050704cf5d0240a800e204cf6d0240a810e23a9b0d03100140a800e2359b0101e1aa10'
              'e5319b0d03120140a800e22caa10e52a9b0d03040040ca8d1040cb8d10409b0d03080040cacd1040cbcd10409b0d030c0040'
@@ -15,9 +15,28 @@ MOVEW_HEX = ('1781170417059f8c1035d442971c07050704cf5d0240a800e204cf6d0240a810e2
 # sprintf and a RAM snapshot of the body: "VER:1.16 12921")
 SHOTCOUNT_HEX = ('9f8c10794fe4aac5e30f9f8cc006c3e404cd9f80a55a5aa5aa0de306c04d00c014f09f85107d06309f8c106e89de970c'
                  '5645523a25642e2530326420256400')
+# lvfocal cave and hooks, as flashed in test 13e (2026-12-09; emulator test with every firmware call stubbed, 1300
+# checks: call arguments, frame pointers, rounding, table bounds, null paths, registers as stock at every resume point)
+LVFOCAL_HEX = (
+               '178117081709170a170ba3d08b489f85015d006c9f8c1022fd86971ca804e3049f8c107d087a970c8b49c00a9f80ffffffff8bf1'
+               'cb0ca2c11410c000c04d1010c54d008ba80be3049f8c107d07e4970cc0cd00b0a800e236c4cd00b08bf1cb4ca2c114108bf4c08c'
+               'a2c49f8c104930f2971cc0cd00b48bf5c08ca2c59f8c1049100a971cc4cd00b48bf5c08ca2c59f8c1047b4c2971c8b4a8bf1cb0c'
+               'a2c114148bf4c08ca2c4c0259f8c1049314c971cc32ca2cac000c64caacae403aecaa010e0fb8b0aa80ae30e8bb4c9459f8c104f'
+               '7f3c971cc22caac4e505b4149f8d10771524014aa80ae30c8b94c28d004cc08d01c0c0cd00cc97a0a204c005971ce03d8bf4c68c'
+               'a2c49f85107d096c8ba68bf1cb0ca2c10417c04d001014f09f8c106e89de971c8b948bf5c68ca2c59f8c101f698c971c8bf5ca8c'
+               'a2c59f800000001014509f800000017cc04d10508b94c28d004cc180a20cc00d01c0c04d00cc97a0a204971c8b94c28d004cc08d'
+               '01c0c0cd00cc97a0a204c015971ca330070b070a0709070807819720178117088b489f8c1034abd0971ca804e3058b849f8c107d'
+               '0700971c8b840708078117810f078ff0a3fe9f8c1035a236970c178117088b48a805e2069f8c1034abd0971ca804e3068b849f8c'
+               '107d0700971ce0168b849f85015d006c9f8c1022fd86971ca804e20c8b408b04c28d004cc08d01c0c0cd00cc97a0a204c015971c'
+               '070807819720178117088b489f8c1034abd0971ca804e3058b849f8c107d0700971c8b840708078117810f048ff08b489f8c1034'
+               '8724970c17811708170a8b488b5a8b949f8c1034abd0971ca804e2068b848ba59f8c101f698c971c070a07080781972025646d6d'
+               '00')
+LVFOCAL_HOOKS = [('0x1035a22e', '17810f078ff0a3fe', '9f8c107d0888970c'), ('0x10358de0', '9f85015d006c9f8c1022fd869f1c', '8b848b959f8c107d08ba971ce00b'), ('0x10359b28', '9f8c101f698c', '9f8c107d0940'), ('0x1034871c', '17810f048ff08b48', '9f8c107d090e970c')]
 n = 0
 assert loupe.build_movew().hex() == MOVEW_HEX; n += 1
 assert shotcount.build().hex() == SHOTCOUNT_HEX; n += 1
+_c, _h, _ = lvfocal.build()
+assert _c.hex() == LVFOCAL_HEX and [(hex(a), o.hex(), nw.hex()) for a, o, nw in _h] == LVFOCAL_HOOKS; n += 1
 
 # single instructions (FR manual encodings)
 CASES = [
@@ -36,6 +55,9 @@ CASES = [
     (lambda a: a.call('r12'), '971c'), (lambda a: a.ret(), '9720'), (lambda a: a.jmp('r12'), '970c'),
     (lambda a: a.ld('r12', 'r13'), '04cd'), (lambda a: a.st('r0', 'r15'), '14f0'),
     (lambda a: a.mov('r5', 'r12'), '8b5c'),
+    (lambda a: a.addn('r12', 'r10'), 'a2ca'), (lambda a: a.addni(1, 'r0'), 'a010'), (lambda a: a.subn('r12', 'r10'), 'aeca'),
+    (lambda a: a.lsli(1, 'r4'), 'b414'), (lambda a: a.extsh('r0'), '97a0'),
+    (lambda a: a.addsp(-0xC0), 'a3d0'), (lambda a: a.addsp(0xC0), 'a330'),
 ]
 for f, exp in CASES:
     a = fr.Asm(0x107D0000); f(a)
@@ -47,6 +69,7 @@ assert a.finish().hex() == 'e002' + '9720' + 'e3fd', a.finish().hex(); n += 1
 sites = [(zoom6.SITE, len(zoom6.NEW) // 2)] + [(x, len(o) // 2) for x, o, _, _ in loupe.FRAME_F5 + loupe.MF_BRANCHES]
 sites += [(c, 6) for c in loupe.MOVE_CALLERS] + [(loupe.MOVEW, len(loupe.build_movew()))]
 sites += [(shotcount.HOOK, 6), (shotcount.CAVE, len(shotcount.build()))]
+sites += [(a, len(o)) for a, o, _ in _h] + [(lvfocal.CAVE, len(_c))]
 for x, o, nw, _ in loupe.FRAME_F5 + loupe.MF_BRANCHES:
     assert len(o) == len(nw)
 sites.sort()

@@ -74,3 +74,38 @@ the count in MENU › Firmware Info.
 - The count is the second word of the camera data block the firmware copies from its flash data area to 0xC006C3E4 at
   start-up (magic 0xA55A5AA5 at both ends). It is the count saved at the last power-off, so it equals the count of the
   last picture. If the magic is missing, the line stays `VER:1.16`.
+
+## `lvfocal`: focal length in Live View
+
+The focal length is shown at the bottom left of the Live View screen, just above the info line, e.g. `43mm`
+(same name as the K-3 feature). It follows the zoom ring. With a lens that reports no focal length (manual lenses,
+or no contacts) it shows the focal length entered for Shake Reduction at power-on. While the magnifier is on, the
+place shows the magnifier's own `x6` / `x4` / `x2` label as before.
+
+![lvfocal: focal length in Live View](images/lvfocal.svg)
+
+### How it works
+
+- **Value.** The same sequence the camera's UI code uses (0x105D10F0): a lens-data object on the stack (constructor
+  0x104930F2), a snapshot of the current lens data 0x1049100A([cam+0xC], buffer), the focal length x100 from
+  0x1047B4C2 (the function EXIF uses too), then the destructor 0x1049314C. cam = [Live View object + 0x54].
+  Rounded to mm. If it is 0, Shake Reduction setting 0x94 indexes the u16 focal-length table at 0x10771524
+  (34 entries, 8..800 mm).
+- **Where.** Live View has one text element on the normal screen that the firmware uses only while magnifying:
+  the magnifier label (element 0x15D006C, "x%d"). Whenever the firmware would hide it, lvfocal sets its text, moves
+  it to (16, 380) on the 720x480 screen (element vtable: set position +0x18/+0x1C with a pointer to {x, y}; show
+  +8/+0xC) and shows it. The element holds 26 characters per line.
+- **When.** The routine (code at 0x107D0700, an unused area) runs from four hooks:
+
+  | Hook | Where | Effect |
+  |---|---|---|
+  | A | prologue of the frame-visibility function 0x1035A22E | update, unless magnified (0x1034ABD0) |
+  | B | the label's show call in 0x10358D50 (at 0x10358DE0) | magnified: stock "show"; otherwise update |
+  | C | the label's set-text call in 0x10359ACC (at 0x10359B28) | `x%d` is written only while magnified (the firmware calls it once more with `x1` when the loupe closes) |
+  | D | prologue of the Live View update method 0x1034871C | update, unless magnified, so the value follows the zoom ring |
+
+### Known limits
+
+- Tested on one body with a zoom lens, the FA 43 and a manual lens.
+- The text is refreshed whenever Live View updates; no flicker or lag was seen.
+
