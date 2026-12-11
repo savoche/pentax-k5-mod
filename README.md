@@ -15,6 +15,8 @@ Sister project of [pentax-k3-mod](https://github.com/savoche/pentax-k3-mod).
 | `loupe` | **Focus frame in manual focus.** With a Live View AF method that has a movable focus frame, the frame is also shown in MF (body switch at MF, or a manual lens): hold OK to switch the 4-way keys to moving the frame (arrows as in AF), and the magnifier opens at the frame. The frame keeps its position when the magnifier closes and when you switch from AF to MF. AF behaves as before. | works |
 | `shotcount` | **Shutter count.** Switch the camera on while holding MENU (with no firmware file on the card): the version screen shows the shutter count after the version, `VER:1.16 12345`. It is the count saved at the last power-off, i.e. that of your last picture. Read-only. | works |
 | `lvfocal` | **Focal length in Live View.** The focal length is shown at the bottom left, just above the info line (`43mm`), and follows the zoom ring. With a lens that reports no focal length (manual lenses), it shows the focal length you entered for Shake Reduction. Hidden while the magnifier is on (the magnifier's `x6` label uses the same place). | works |
+| `lensprofile` | **Lenses without contacts: aperture and lens profiles.** With a K/M or M42 lens in Av or M, the rear dial sets the aperture you use (1/2 or 1/3 stops, following EV Steps); it is shown where the camera shows the F-number and written to the pictures (EXIF FNumber). The bin button switches to choosing a lens from your list with the rear dial: its name shows in Live View, it limits the aperture to the lens's maximum, sets the Shake Reduction focal length and goes into the pictures as the lens model (EXIF LensModel). The choice is kept over power-off. It does **not** change the exposure (the camera meters stopped down as usual). Needs `lvfocal`; your lens list goes in with `--lenses` or in the web builder. | works |
+| `focuszoom` | **Zoom opens at the focus point.** In instant review and in playback, zooming in with the rear dial opens at the focus point: the AF frame for Live View pictures, the selected AF point for viewfinder pictures with AF point Select (auto and spot: the centre, as before). In playback, going to the next picture while zoomed shows that picture's focus point, unless you moved the zoomed area with the 4-way keys: then that area is kept (for comparing pictures) until you zoom in again. | works |
 
 Details and addresses: [docs/features.md](docs/features.md).
 
@@ -49,14 +51,23 @@ pip install -r requirements.txt
 python build.py --fw k5_v116m.zip                      # all features -> build/fwdc209b.bin
 python build.py --list                                 # feature names
 python build.py --fw k5_v116m.zip --only loupe,shotcount
+python build.py --fw k5_v116m.zip --lenses my_lenses.txt    # with your lens list for lensprofile
 ```
+
+The lens list for `lensprofile` is a text file with one lens per line, `name with focal length, max aperture, kind`
+(kind S for K/M lenses, M for manual stop-down lenses such as M42); see
+[docs/lenses-example.txt](docs/lenses-example.txt). Without `--lenses`, `lensprofile` still gives the aperture dial,
+just without profiles to choose.
 
 The builder checks the sha256 of the official file, refuses to patch any byte that isn't exactly
 what it expects, writes new code only into unused (0xFF) areas, never touches the flash-writer block,
 fixes the firmware checksum and round-trips the result. Builds of the official 1.16:
 
 ```
-all features                        sha256 4e9c76d5427151576cb3dbdb120c6bb43760b5de130ddb98e936e4f23a2fe124
+all features, tests/data/lenses_test.txt  sha256 9d7a587c32667d51d10529fc65d83714f64b41a10ae962f1c23fab17062ea8a8
+all features, no lens list          sha256 cd86c027075773d0e6b09642e473f4c8050a579a92dca6ba343de2d7928f299f
+focuszoom only                      sha256 7973572de4259d1adb49e25bbb73c7bccee2267657ecfd4dcb168c5ec4fb0032
+zoom6 + loupe + shotcount + lvfocal sha256 4e9c76d5427151576cb3dbdb120c6bb43760b5de130ddb98e936e4f23a2fe124
 zoom6 + loupe + shotcount           sha256 64963345876e05a9a92925471ad522c7a810ac0ec41f24fc10851e21f2102e0b
 zoom6 + loupe                       sha256 f82cea769fab79822d6b8cc35f06051437440fdea3972b3b082546f2950cfa47
 zoom6 only                          sha256 fc7c527c5ab2abd2ac98d74253a66e68f17e0f5bbfe4abd29562bdf0e8a174fb
@@ -77,14 +88,15 @@ installed and running.
 ## Tests
 
 ```sh
-python tests/test_fr.py               # assembler and the flashed wrapper bytes; no firmware needed
+python tests/test_fr.py               # assembler and the flashed code bytes; no firmware needed
 export K5_FW=path/to/k5_v116m.zip
 python tests/test_build.py            # build.py gives the reference images above
-python tests/test_web_builder.py      # browser builder == build.py; also needs node
+python tests/test_web_builder.py      # browser builder == build.py (also with lens lists); also needs node
 ```
 
-The FR code (two small wrappers) and every changed branch were checked during development in a p-code emulator of
-the Fujitsu FR CPU running the real firmware around them; that research setup is not part of this repository.
+All FR code and every changed branch were checked during development in a p-code emulator of the Fujitsu FR CPU
+running the real firmware around them (for `focuszoom` also with real K-5 JPEG headers and corrupted ones); that
+research setup is not part of this repository. `tests/test_fr.py` pins the code that was flashed and tested.
 
 ## Repository layout
 
@@ -93,7 +105,7 @@ build.py        command-line builder
 k5mod/          firmware handling (firmware.py), FR assembler (fr.py), one module per feature
 pfwcrypt/       firmware (de)obfuscation, separate GPL-2.0 tool
 tests/          tests (see above)
-docs/           feature details
+docs/           feature details; lenses-example.txt
 docs/builder/   browser builder (GitHub Pages); patch data from tools/export_web.py
 tools/          export_web.py: refreshes the browser builder's patch data
 ```

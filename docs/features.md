@@ -109,3 +109,95 @@ place shows the magnifier's own `x6` / `x4` / `x2` label as before.
 - Tested on one body with a zoom lens, the FA 43 and a manual lens.
 - The text is refreshed whenever Live View updates; no flicker or lag was seen.
 
+
+## `lensprofile`: lenses without contacts — aperture and lens profiles
+
+For K/M lenses (automatic aperture, no contacts) and manual stop-down lenses such as M42. The K-3 feature with the
+same purpose is called `amode` and also controls the exposure; the K-5 version doesn't (yet), hence the different
+name. Needs `lvfocal`.
+
+### What you get
+
+- **Aperture on the rear dial.** With such a lens in Av or M, the rear dial sets the aperture you are using. The steps
+  are the camera's own 1/2- or 1/3-stop values (custom setting EV Steps). The value is shown where the camera shows the
+  F-number (status screen and Live View) and goes into the pictures as EXIF FNumber. The rear dial is left alone while
+  +/- is held (EV compensation).
+- **Lens profiles.** Press the bin (delete) button to choose a lens from your list with the rear dial (`none`
+  first); press it again to finish. The name shows in Live View while choosing (`> name`) and for 3 s after a change,
+  then the focal length again. A profile
+  - limits the aperture to the lens's maximum (its exact value is the first step, e.g. f/1.2 on 1/2 stops),
+  - sets the Shake Reduction focal length to the nearest value the camera offers,
+  - goes into the pictures as EXIF LensModel (the lens name, up to 24 characters).
+- The chosen profile is kept over power-off.
+- **Unchanged:** exposure (the camera meters stopped down, as stock), lenses with contacts, other modes.
+
+### Lens list
+
+One lens per line, `name with the focal length, max aperture, kind` — see [lenses-example.txt](lenses-example.txt).
+The name must contain the focal length (`50mm`, `50 mm`, `28-80mm` takes the first number, or `50 f/`); kind S
+(K/M lenses) or M (manual stop-down); A lines (lenses with contacts) are skipped. Up to 50 lenses; longer names are
+shortened (`Carl Zeiss` → `CZ`, then words without digits are dropped from the end). The web builder has the same
+parser (`tests/test_web_builder.py` compares them on 1500 random lists).
+
+### How it works
+
+- **Screen events** go through the forwarder 0x1022FC6C (rear dial 0x2F/0x30, bin button 0x10) for the Live View,
+  status and info screens. Lens type 0x104F1B44(cam) == 2 (no contacts), mode 0x104F1CDE(cam) Av (4) or M (5).
+  +/- is the switch-information item 0x17 (read as the camera's API 0x104F1814 does).
+- **Displayed F-number:** the F×10 getter 0x104F2406 returns the chosen aperture for such a lens; the status screen
+  (0x1027F39E) and Live View (0x103534E8) "no aperture" branches are taken out for it.
+- **State** in RAM at 0xC003CC80 (bump-arena tail; used only while the arena high-water mark 0xC0004F54 is below
+  0x18000): aperture F×10, profile, choose mode, time stamp. The profile is saved in global setting 0x11D (unused by
+  the firmware) with 0x104F7F28 and restored on first use.
+- **Profile table** at 0x107D1100: u32 count, then 32-byte entries (name[26], SR focal index, 0, focal mm u16,
+  max aperture ×10 u16).
+- **EXIF:** FNumber at 0x10580C84 (the value the writer gets is 0 for such a lens; the chosen aperture is used
+  instead). The K-5 firmware has no LensModel tag (EXIF 2.21): the seven EXIF IFD builders append, after 0xA40C, a
+  26-byte ASCII entry; the value dispatcher 0x1058087E writes it as LensModel 0xA434 with the profile name, or as an
+  empty hidden tag 0xA4FF when there is no profile (a tag's presence is fixed when the list is built).
+- **Live View name:** lvfocal (built in its lensprofile form at 0x107D2000) shows the name instead of the focal length.
+- Code at 0x107D0A00 and 0x107D1800 (unused areas).
+
+### Known limits
+
+- Tested on one body with the author's lenses (tests 20b–23, 2026-12-10/11).
+- Without a profile, every picture carries the hidden empty 26-byte 0xA4FF entry.
+- Going from a profile back to `none` leaves the Shake Reduction focal length at the last value passed.
+- In-camera RAW development may write the currently chosen profile.
+
+## `focuszoom`: zoom opens at the focus point
+
+In instant review and in playback (PLAY), zooming in with the rear dial opens at the focus point instead of the
+centre (the K-3 II mod has a similar feature):
+
+- **Live View pictures:** the AF frame (the one stored as MakerNote 0x0231).
+- **Viewfinder pictures** with AF point Select: the selected point. The positions of the 11 points were measured on
+  a K-5 (target shots under each point, 50 mm). AF point Auto and Spot: the centre, as stock.
+- **Playback, going to the next picture while zoomed:** that picture's focus point. If you moved the zoomed area with
+  the 4-way keys, the camera's own behaviour applies instead: the same area is kept on every picture (for comparing),
+  until you zoom out and in again or leave playback. Changing the magnification is not a move.
+- Zooming further, scrolling, the green button, thumbnails and INFO are unchanged.
+
+### How it works
+
+- **Instant review** (`k5mod/focus_review.py`, code at 0x107D1A00). When a picture is written, the MakerNote setters
+  for 0x0231 (0x1058830E) and 0x000E AF point selected (0x10585BE6) copy the shot's AF data into a small record in RAM
+  (0xC003C000). The review screen's zoom command (0x1025FF3E, level += step) sets the screen's centre (+0xF0/+0xF2)
+  from it on the first zoom-in after the shot, clamped to half the new window.
+- **Playback** (`k5mod/focus_play.py`, code at 0x107D2400). PLAY zooms with a global zoom object (0xC000D818). When it
+  opens the zoom (0x10597AF2 called from 0x10597AE4, centre 0), the JPEG being shown is in memory (pointer at
+  0xC005F628); the patch reads IFD0 → Exif IFD → MakerNote itself, every offset checked against the APP1 length:
+  0x000E = 0 means a Live View picture (frame 0x0231), 1..11 the viewfinder point. The centre is written before the
+  camera's recalculation (0x10598F98), which keeps a non-zero centre. When the buffer has been reused (zoom out to the
+  smallest step and in again), the last point found is used again unless another picture was loaded (the two stores
+  of the buffer pointer, 0x105A2876 / 0x105A2A3E, count pictures). Browsing while zoomed: the camera then puts back the
+  area it remembers with SetCentre 0x10598464; the patch replaces it with the new focus point unless that area
+  differs from the camera's last fresh zoom/magnification position (= you moved it).
+- Records in RAM at 0xC003C000 / 0xC003C100 (bump-arena tail, used only while the arena high-water mark is below
+  0x18000).
+
+### Known limits
+
+- Tested on one body (tests 24c–30, 2026-12-11), JPEG pictures. Viewfinder AF point Auto: centre (the K-5 MakerNote
+  doesn't record which point the camera chose).
+- Zoomed far out (around 1.4x) the view no longer follows the focus point when browsing (hardly relevant there).

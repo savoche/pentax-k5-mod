@@ -5,7 +5,8 @@ instruction by instruction with a disassembler and in a p-code emulator of the F
 function. This test makes sure the assembler still produces exactly them.
 """
 import _fw  # noqa: F401
-from k5mod import fr, loupe, lvfocal, shotcount, zoom6
+import hashlib
+from k5mod import focus_play, focus_review, fr, lensprofile, loupe, lvfocal, shotcount, zoom6
 
 MOVEW_HEX = ('1781170417059f8c1035d442971c07050704cf5d0240a800e204cf6d0240a810e23a9b0d03100140a800e2359b0101e1aa10'
              'e5319b0d03120140a800e22caa10e52a9b0d03040040ca8d1040cb8d10409b0d03080040cacd1040cbcd10409b0d030c0040'
@@ -76,4 +77,34 @@ sites.sort()
 for (a1, l1), (a2, _) in zip(sites, sites[1:]):
     assert a1 + l1 <= a2, hex(a1)
 assert all(not (0x100F0000 <= x < 0x10100000) for x, _ in sites); n += 3
+# lensprofile / focuszoom code as tested on a K-5 (tests 23-30, 2026-12-10/11): sha256 over code + hook records
+def dig(code, hooks):
+    m = hashlib.sha256(code)
+    for a_, o_, n_ in hooks:
+        m.update(a_.to_bytes(4, 'big') + o_ + n_)
+    return m.hexdigest()
+PINS = {'lvfocal for lensprofile': (lvfocal.build(lensprofile)[:2], 'b549abd82db9b573f51feb06a8e0455f53a3d9b23ae0ea299345b465d2b4b53f'),
+        'lensprofile': (lensprofile.build_main(lvfocal.LP_CAVE)[:2], 'de90faa843b181227e2315feb083d421e53d1e4ab68945e3eea4a1ff4b5d7f54'),
+        'lensprofile EXIF': (lensprofile.build_exif()[:2], '46124a7ec11ca184c92d10f701468a2cc40c4cdf8cf7b0608c6d7bb6901c1e47'),
+        'focus_review': (focus_review.build()[:2], '982990262d89464cc9567459b15775fb347dfecfcce875eb3b1defc5fec3e7d0'),
+        'focus_play': (focus_play.build()[:2], '974e5d2fed0fd3efa1287b1d47d79d185df9534f6d430252b0c38a68734d1d5a')}
+for k, ((c_, h_), want) in PINS.items():
+    assert dig(c_, h_) == want, k
+    n += 1
+# all features together (lvfocal in its lensprofile form): no overlapping sites or caves
+sites = [(zoom6.SITE, len(zoom6.NEW) // 2)] + [(x, len(o) // 2) for x, o, _, _ in loupe.FRAME_F5 + loupe.MF_BRANCHES]
+sites += [(c, 6) for c in loupe.MOVE_CALLERS] + [(loupe.MOVEW, len(loupe.build_movew()))]
+sites += [(shotcount.HOOK, 6), (shotcount.CAVE, len(shotcount.build()))]
+for (c_, h_), cave in ((lvfocal.build(lensprofile)[:2], lvfocal.LP_CAVE), (lensprofile.build_main(lvfocal.LP_CAVE)[:2], lensprofile.CAVE),
+                       (lensprofile.build_exif()[:2], lensprofile.EXIF_CAVE), (focus_review.build()[:2], focus_review.CAVE),
+                       (focus_play.build()[:2], focus_play.CAVE)):
+    sites += [(a_, len(o_)) for a_, o_, _ in h_] + [(cave, len(c_))]
+sites.append((lensprofile.PROF_TAB, 4 + 32 * lensprofile.MAX_LENSES))
+sites.sort()
+for (a1, l1), (a2, _) in zip(sites, sites[1:]):
+    assert a1 + l1 <= a2, hex(a1)
+assert all(not (0x100F0000 <= x < 0x10100000) for x, _ in sites); n += 2
+# the extra instructions
+a = fr.Asm(0x1000); a.and_('r1', 'r2'); a.sth13('r3', 'r4'); a.sth('r5', 'r6'); a.stb('r7', 'r8'); a.mov_rs('rp', 'r9'); a.nop()
+assert a.finish().hex() == '8212' + '1143' + '1565' + '1687' + 'b719' + '9fa0'; n += 1
 print('fr checks passed:', n)

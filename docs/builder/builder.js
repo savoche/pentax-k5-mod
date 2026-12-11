@@ -99,7 +99,89 @@
     });
   }
 
-  // selection: {features: ['zoom6', 'loupe', 'shotcount']}. progress(msg) optional.
+  // ---- lensprofile: lens list parser and profile table (same rules as k5mod/lensprofile.py) ----
+  var NAME_MAX = 24, MAX_LENSES = 50;
+  var FOCALS = [8, 10, 12, 15, 18, 20, 24, 28, 30, 35, 40, 45, 50, 55, 65, 70, 75, 85, 100, 120, 135, 150, 180, 200,
+    250, 300, 350, 400, 450, 500, 550, 600, 700, 800];
+  function strip(s) {                                   // Python str.strip(' \t\r')
+    var a = 0, b = s.length;
+    while (a < b && ' \t\r'.indexOf(s[a]) >= 0) a++;
+    while (b > a && ' \t\r'.indexOf(s[b - 1]) >= 0) b--;
+    return s.slice(a, b);
+  }
+  function rsplit2(s) {                                 // Python s.rsplit(',', 2)
+    var out = [], rest = s;
+    for (var k = 0; k < 2; k++) {
+      var i = rest.lastIndexOf(',');
+      if (i < 0) break;
+      out.unshift(rest.slice(i + 1)); rest = rest.slice(0, i);
+    }
+    out.unshift(rest);
+    return out;
+  }
+  function shorten(name) {
+    var n = name.split('Carl Zeiss ').join('CZ ');
+    var t = n.split(' ').filter(function (w) { return w.length > 0; });
+    while (t.join(' ').length > NAME_MAX) {
+      var c = -1;
+      for (var i = t.length - 1; i > 0; i--) if (!/[0-9]/.test(t[i])) { c = i; break; }
+      if (c < 0) break;
+      t.splice(c, 1);
+    }
+    n = t.join(' ');
+    if (n.length <= NAME_MAX) return n;
+    n = n.slice(0, NAME_MAX);
+    while (n.length && n[n.length - 1] === ' ') n = n.slice(0, -1);
+    return n;
+  }
+  function LensListError(msg) { var e = new Error(msg); e.lensList = true; return e; }
+  function parseLenses(text) {
+    var out = [], lines = text.split('\n');
+    for (var k = 0; k < lines.length; k++) {
+      var no = k + 1, ln = strip(lines[k]);
+      if (!ln || ln[0] === '#') continue;
+      var parts = rsplit2(ln), name, fa;
+      if (parts.length < 2) throw LensListError('line ' + no + ': expected "name, max aperture[, kind]"');
+      if (parts.length === 3) {
+        name = strip(parts[0]); fa = strip(parts[1]);
+        var kind = strip(parts[2]).toUpperCase();
+        if (kind === 'A') continue;
+        if (kind !== 'S' && kind !== 'M') throw LensListError('line ' + no + ': kind must be S, M or A');
+      } else { name = strip(parts[0]); fa = strip(parts[1]); }
+      var okName = name.length > 0;
+      for (var i = 0; i < name.length; i++) { var c = name.charCodeAt(i); if (c < 0x20 || c > 0x7e) okName = false; }
+      if (!okName) throw LensListError('line ' + no + ': the name must be printable ASCII');
+      var m = /^([0-9]+)(?:\.([0-9]))?$/.exec(fa);
+      if (!m) throw LensListError('line ' + no + ': max aperture like 1.4, 2 or 5.6');
+      var f10 = parseInt(m[1], 10) * 10 + (m[2] ? parseInt(m[2], 10) : 0);
+      if (!(f10 >= 10 && f10 <= 320)) throw LensListError('line ' + no + ': max aperture between 1.0 and 32');
+      m = /([0-9]+)(?:-[0-9]+)? *mm/.exec(name) || /([0-9]+) +f\//.exec(name);
+      if (!m) throw LensListError('line ' + no + ': no focal length in the name (like "50mm")');
+      var mm = parseInt(m[1], 10);
+      if (!(mm >= 1 && mm <= 2000)) throw LensListError('line ' + no + ': focal length 1 to 2000 mm');
+      var sr = 0;
+      for (i = 1; i < FOCALS.length; i++) {
+        var d = Math.abs(FOCALS[i] - mm), db = Math.abs(FOCALS[sr] - mm);
+        if (d < db) sr = i;                             // ties keep the smaller focal length (as Python's min)
+      }
+      out.push({ name: shorten(name), mm: mm, f10: f10, sr: sr });
+      if (out.length > MAX_LENSES) throw LensListError('more than ' + MAX_LENSES + ' lenses');
+    }
+    return out;
+  }
+  function lensTable(profs) {
+    var b = new Uint8Array(4 + 32 * profs.length), n = profs.length;
+    b[0] = n >>> 24; b[1] = (n >>> 16) & 255; b[2] = (n >>> 8) & 255; b[3] = n & 255;
+    profs.forEach(function (p, k) {
+      var o = 4 + 32 * k;
+      for (var i = 0; i < p.name.length; i++) b[o + i] = p.name.charCodeAt(i);
+      b[o + 26] = p.sr; b[o + 27] = 0;
+      b[o + 28] = p.mm >> 8; b[o + 29] = p.mm & 255; b[o + 30] = p.f10 >> 8; b[o + 31] = p.f10 & 255;
+    });
+    return b;
+  }
+
+  // selection: {features: ['zoom6', 'loupe', 'shotcount'], lenses: 'lens list text'}. progress(msg) optional.
   async function buildImage(fileBytes, manifest, selection, progress) {
     progress = progress || function () {};
     progress('Reading the file');
@@ -111,11 +193,24 @@
     if (wsum(img) !== 0 || wsum(img, MAIN, FW_SIZE) !== 0) throw new Error('The unpacked firmware fails its checksum.');
     var sel = selection.features.slice();
     if (!sel.length) throw new Error('No feature selected.');
+    Object.keys(manifest.needs || {}).forEach(function (f) {
+      if (sel.indexOf(f) >= 0 && sel.indexOf(manifest.needs[f]) < 0)
+        throw new Error(f + ' needs ' + manifest.needs[f] + ': please tick it too.');
+    });
+    var table = null;
+    if (sel.indexOf('lensprofile') >= 0) {
+      table = lensTable(parseLenses(selection.lenses || ''));
+      if (table.length > manifest.lens_table_max) throw new Error('lens list too long');
+    }
     progress('Applying the selected features');
     manifest.order.forEach(function (id) {
       if (sel.indexOf(id) < 0) return;
       var f = manifest.features.filter(function (x) { return x.id === id; })[0];
-      applyOps(img, f.ops, id);
+      var ops = (id === 'lvfocal' && sel.indexOf('lensprofile') >= 0) ? f.ops_lp : f.ops;
+      if (id === 'lensprofile') ops = ops.map(function (op) {
+        return op.a === manifest.lens_table ? { a: op.a, free: table.length, new: bytes2hex(table) } : op;
+      });
+      applyOps(img, ops, id);
     });
     var dv = new DataView(img.buffer, img.byteOffset, img.byteLength);
     var old = dv.getUint32(CKSUM_WORD);
@@ -128,6 +223,6 @@
     for (var i = 0; i < back.length; i += 1) if (back[i] !== img[i]) throw new Error('round trip failed');
     return { bytes: out, sha256: sha256(out) };
   }
-  root.K5Builder = { buildImage: buildImage, sha256: sha256 };
+  root.K5Builder = { buildImage: buildImage, sha256: sha256, parseLenses: parseLenses, lensTable: lensTable };
   if (typeof module !== 'undefined') module.exports = root.K5Builder;
 })(typeof window !== 'undefined' ? window : globalThis);

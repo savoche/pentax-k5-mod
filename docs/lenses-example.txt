@@ -1,0 +1,11 @@
+# Lens list for the lensprofile feature (build.py --lenses this-file.txt, or paste it into the web builder).
+# One lens per line:   name with the focal length, max aperture, kind
+#   kind: S = automatic aperture without contacts (K and M lenses), M = manual stop-down (M42 and others),
+#         A = lens with contacts (skipped: the camera knows those lenses).
+# Lines starting with # and blank lines are ignored. Names longer than 24 characters are shortened.
+Super Takumar 50mm f/1.4, 1.4, M
+Helios 44-2 58mm f/2, 2, M
+Pentax-M 50mm f/1.7, 1.7, S
+Pentax-M 135mm f/3.5, 3.5, S
+Carl Zeiss Jena Biometar 80 f/2.8 Pentasix, 2.8, M
+Tokina 28mm f/2.8, 2.8, S

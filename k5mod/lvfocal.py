@@ -17,6 +17,10 @@ LBL(obj) does that; it runs from four hooks:
      loupe the firmware calls it once more with "x1");
   D  prologue of the LV update method 0x1034871C (vtable +0x8C), when not magnified, so the value follows the zoom ring.
 Tested on a K-5 as test 13e (2026-12-09).
+
+With lensprofile (build(lensprofile=...)) the cave moves to 0x107D2000 and LBL shows the profile name instead of the
+focal length for a lens without data and a chosen profile: while choosing ("> name" / "> none") and for 3 s after a
+change (state +0x18, kernel ms clock); afterwards the focal length again. Tested on a K-5 as tests 20b-30.
 """
 from .fr import Asm, h
 
@@ -48,8 +52,18 @@ def show(a, rel, val):     # show(el in rel, val)
     a.ldi8(8, 'r13'); a.lduh13('r12', 'r0'); a.ldi8(0xC, 'r13'); a.ld13('r12', 'r12')
     a.extsh('r0'); a.addn('r0', 'r4'); a.ldi8(val, 'r5'); a.call('r12')
 
-def build():
-    a = Asm(CAVE); fmt_fix = []; FARFIX.clear()
+# lensprofile variant: where the A-mode state and the profile table are (set by lensprofile)
+LP_CAVE = 0x107D2000
+LP_HWM, LP_GUARD, LP_NOW = 0xC0004F54, 0x18000, 0x6A01423C
+LP_SEL, LP_PROF, LP_TS, LP_SHOW_MS = 0x14, 0x10, 0x18, 3000
+LP_FMTS = {'name': b'%s', 'selname': b'> %s', 'selmm': b'> none', 'mm': b'%dmm'}
+
+
+def build(lensprofile=None):
+    """lensprofile: None, or an object with STATE, MAGIC and PROF_TAB (k5mod.lensprofile)."""
+    lp = lensprofile
+    cave = LP_CAVE if lp else CAVE
+    a = Asm(cave); fmt_fix = []; am_fix = []; FARFIX.clear()
     # ---- LBL(obj r4) ----
     a.label('LBL')
     for x in ('rp', 'r8', 'r9', 'r10', 'r11'): a.push(x)
@@ -78,10 +92,38 @@ def build():
     a.lsli(1, 'r4'); a.ldi32(FTABLE, 'r13'); a.lduh13('r4', 'r10')
     a.label('have')
     a.cmpi(0, 'r10'); a.b('bne', 'txt')
-    show(a, 'r9', 0); a.b('bra', 'out')
+    show(a, 'r9', 0)
+    if lp:
+        far(a, 'beq', 'out'); far(a, 'bne', 'out')                    # (longer code: unconditional far jump)
+    else:
+        a.b('bra', 'out')
     a.label('txt')
-    sp_plus(a, TXT, 'r4'); a.ldi32(0, 'r5'); fmt_fix.append(len(a.code) - 4)
-    a.mov('r10', 'r6'); sp_plus(a, RAW, 'r1'); a.ld('r1', 'r7'); a.ldi8(4, 'r13'); a.ld13('r1', 'r0'); a.st('r0', 'r15'); a.ldi32(SPRINTF, 'r12'); a.call('r12')
+    if not lp:
+        sp_plus(a, TXT, 'r4'); a.ldi32(0, 'r5'); fmt_fix.append(len(a.code) - 4)
+        a.mov('r10', 'r6')
+    else:
+        a.ldi32(0, 'r5'); fmt_fix.append(len(a.code) - 4); a.mov('r10', 'r6')
+        a.ldi32(LP_HWM, 'r12'); a.ld('r12', 'r12'); a.ldi20(LP_GUARD, 'r13'); a.cmp('r13', 'r12'); a.b('bnc', 'amx')
+        a.ldi32(lp.STATE, 'r12'); a.ld('r12', 'r1'); a.ldi32(lp.MAGIC, 'r13'); a.cmp('r13', 'r1'); a.b('bne', 'amx')
+        sp_plus(a, RAW, 'r1'); a.ld('r1', 'r1'); a.cmpi(0, 'r1'); a.b('bne', 'amx')      # the lens gave a focal length
+        a.ldi32(lp.STATE, 'r1'); a.ldi8(LP_SEL, 'r13'); a.ld13('r1', 'r2'); a.ldi8(LP_PROF, 'r13'); a.ld13('r1', 'r3')
+        a.cmpi(0, 'r3'); a.b('beq', 'amnp')
+        a.ldi32(lp.PROF_TAB, 'r13'); a.ld('r13', 'r0'); a.cmp('r3', 'r0'); a.b('bc', 'amx')   # count < profile
+        a.mov('r3', 'r6'); a.ldi32(0xFFFFFFFF, 'r0'); a.addn('r0', 'r6'); a.lsli(5, 'r6')
+        a.ldi32(lp.PROF_TAB + 4, 'r0'); a.addn('r0', 'r6')
+        a.ldi32(0, 'r5'); am_fix.append((len(a.code) - 4, 'name'))
+        a.cmpi(0, 'r2'); a.b('beq', 'amt')
+        a.ldi32(0, 'r5'); am_fix.append((len(a.code) - 4, 'selname')); a.b('bra', 'amx')
+        a.label('amt')                                                   # not choosing: the name only for 3 s
+        a.ldi32(LP_NOW, 'r12'); a.ld('r12', 'r0'); a.ldi32(lp.STATE, 'r1'); a.ldi8(LP_TS, 'r13'); a.ld13('r1', 'r1')
+        a.subn('r1', 'r0'); a.ldi20(LP_SHOW_MS, 'r12'); a.cmp('r12', 'r0'); a.b('bc', 'amx')
+        a.ldi32(0, 'r5'); am_fix.append((len(a.code) - 4, 'mm')); a.mov('r10', 'r6'); a.b('bra', 'amx')
+        a.label('amnp')
+        a.cmpi(0, 'r2'); a.b('beq', 'amx')
+        a.ldi32(0, 'r5'); am_fix.append((len(a.code) - 4, 'selmm'))
+        a.label('amx')
+        sp_plus(a, TXT, 'r4')
+    sp_plus(a, RAW, 'r1'); a.ld('r1', 'r7'); a.ldi8(4, 'r13'); a.ld13('r1', 'r0'); a.st('r0', 'r15'); a.ldi32(SPRINTF, 'r12'); a.call('r12')
     a.mov('r9', 'r4'); sp_plus(a, TXT, 'r5'); a.ldi32(SETTXT, 'r12'); a.call('r12')
     sp_plus(a, PT, 'r5'); a.ldi32(X, 'r0'); a.st('r0', 'r5'); a.ldi32(Y, 'r0'); a.ldi8(4, 'r13'); a.st13('r0', 'r5')
     a.mov('r9', 'r4'); a.ldi8(0x28, 'r13'); a.ld13('r4', 'r12'); a.ldi8(0x18, 'r0'); a.addn('r0', 'r12')
@@ -132,9 +174,12 @@ def build():
     labs = a.labels
     for o in lbl_fix: code[o:o + 4] = labs['LBL'].to_bytes(4, 'big')
     for o, lab in FARFIX: code[o:o + 4] = labs[lab].to_bytes(4, 'big')
-    while (CAVE + len(code)) % 4: code += h(0x9FA0)              # nop
-    for o in fmt_fix: code[o:o + 4] = (CAVE + len(code)).to_bytes(4, 'big')
+    while (cave + len(code)) % 4: code += h(0x9FA0)              # nop
+    for o in fmt_fix: code[o:o + 4] = (cave + len(code)).to_bytes(4, 'big')
     assert len(FMT) + 4 < 64; code += FMT + b'\x00'
+    for o, k in am_fix:
+        while (cave + len(code)) % 2: code += b'\x00'
+        code[o:o + 4] = (cave + len(code)).to_bytes(4, 'big'); code += LP_FMTS[k] + b'\x00'
     ha = Asm(HOOK_A); ha.ldi32(labs['A'], 'r12'); ha.jmp('r12')
     hb = Asm(HOOK_B); hb.mov('r8', 'r4'); hb.mov('r9', 'r5'); hb.ldi32(labs['B'], 'r12'); hb.call('r12')
     hb.labels['back'] = BACK_B; hb.b('bra', 'back')
@@ -143,9 +188,12 @@ def build():
     return bytes(code), [(HOOK_A, ORIG_A, ha.finish()), (HOOK_B, ORIG_B, hb.finish()), (HOOK_C, ORIG_C, hc.finish()), (HOOK_D, ORIG_D, hd.finish())], labs
 
 
-def apply(img):
-    code, hooks, _ = build()
-    img.assert_free(CAVE, len(code))
-    img.put_free(CAVE, code)
+def apply(img, lensprofile=None):
+    """Returns the address of LBL (lensprofile calls it)."""
+    code, hooks, labs = build(lensprofile)
+    cave = LP_CAVE if lensprofile else CAVE
+    img.assert_free(cave, len(code))
+    img.put_free(cave, code)
     for a, old, new in hooks:
         img.put(a, old, new)
+    return labs['LBL']

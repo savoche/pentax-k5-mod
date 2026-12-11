@@ -48,6 +48,13 @@ class Asm:
     def subn(s, rj, ri): s.emit(h(0xAE00 | r(rj) << 4 | r(ri)))        # subn Rj, Ri (Ri -= Rj, flags kept)
     def lsli(s, i, ri): assert 0 <= i < 16; s.emit(h(0xB400 | i << 4 | r(ri)))    # lsl #i, Ri
     def extsh(s, ri): s.emit(h(0x97A0 | r(ri)))                        # extsh Ri
+    def sth(s, ri, rj): s.emit(h(0x1500 | r(rj) << 4 | r(ri)))          # sth Ri, @Rj
+    def sth13(s, ri, rj): s.emit(h(0x1100 | r(rj) << 4 | r(ri)))       # sth Ri, @(R13,Rj)
+    def stb(s, ri, rj): s.emit(h(0x1600 | r(rj) << 4 | r(ri)))          # stb Ri, @Rj
+    def and_(s, rj, ri): s.emit(h(0x8200 | r(rj) << 4 | r(ri)))        # and Rj, Ri (Ri &= Rj)
+    def mov_rs(s, rs, ri):                                             # mov RS, Ri (TBR 0, RP 1, MDH 4, MDL 5)
+        s.emit(h(0xB700 | dict(tbr=0, rp=1, ssp=2, usp=3, mdh=4, mdl=5)[rs] << 4 | r(ri)))
+    def nop(s): s.emit(h(0x9FA0))
     def addsp(s, n): assert n % 4 == 0 and -512 <= n < 512; s.emit(h(0xA300 | (n // 4) & 0xFF))   # addsp #n
 
     def push(s, ri): s.emit(h(0x1781) if ri == 'rp' else h(0x1700 | r(ri)))   # st Ri, @-r15
