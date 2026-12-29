@@ -70,6 +70,10 @@ else:
     for old, new in ((0, 1), (1, 2), (2, 3), (3, 0)):                       # the stock magnifier button: off 2x 4x 6x off
         e = fremu.Emu(img); e.R('r8', 0xC0100000); e.R('r11', 3); e.wr(0xC0100336, 2, old)
         e.run(0x10358704, {0x10358718}); ok(e.R('r0') == new, 'zoom %d -> %d' % (old, e.R('r0')))
+    for n_ in (0, 1, 15, 16, 31, 33):                                       # lsl r1,r4; also in the delay slot of ret:d
+        for code, stop in ((b'\xB6\x14', 0x10000002), (b'\x9F\x20\xB6\x14', 0x10000100)):
+            e = fremu.Emu(code + bytes(32)); e.R('r4', 0x80000003); e.R('r1', n_); e.R('rp', 0x10000100); e.run(0x10000000, {stop})
+            ok(e.R('r4') == 0x80000003 << (n_ & 31) & 0xFFFFFFFF, 'lsl by %d' % n_)
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, 'k5_dec.bin')
         with open(p, 'wb') as f: f.write(img)

@@ -63,11 +63,17 @@ class Emu:
             if not (base == 8 and mask >> 7 & 1): s.R('r15', sp)
             s.trace.append(pc)
             return pc + 2
-        if pc not in s.cache:
+        # LSL Rj,Ri: the SLEIGH spec uses only 4 bits of Rj, the CPU 5. Run it as LSL #n,Ri, also in a delay slot.
+        delayed = op0 >= 0xF0 or 0xD8 <= op0 <= 0xDF or op0 == 0x9F and s.rb(pc + 1) >> 4 < 3
+        k = 2 if delayed else 0; fix = None
+        if s.rb(pc + k) == 0xB6:
+            x = s.rb(pc + k + 1); n = s.R(f'r{x >> 4}') & 31; fix = bytes([0xB4 + (n >> 4), (n & 15) << 4 | x & 15])
+        if (pc, fix) not in s.cache:
             buf=bytes(s.rb(pc+i) for i in range(16))
+            if fix: buf = buf[:k] + fix + buf[k + 2:]
             t=CTX.translate(buf,pc,0,0,1)
-            s.cache[pc]=t
-        t=s.cache[pc]
+            s.cache[pc, fix]=t
+        t=s.cache[pc, fix]
         ops=t.ops; ins_len=sum(i.length for i in [t.instructions[0]]) if hasattr(t,'instructions') else None
         nxt=None; i=0; start=pc
         # find instruction length incl. delay slot from IMARK ops
@@ -124,6 +130,9 @@ class Emu:
             elif oc==O.SUBPIECE: v=g(0)>>(8*g(1))
             elif oc==O.INT_DIV: v=g(0)//g(1)
             elif oc==O.INT_REM: v=g(0)%g(1)
+            elif oc in (O.INT_SDIV,O.INT_SREM):
+                a,b=sx(g(0),inp[0].size),sx(g(1),inp[1].size); q=abs(a)//abs(b); q=-q if (a<0)!=(b<0) else q
+                v=q if oc==O.INT_SDIV else a-q*b
             else: raise NotImplementedError(f'{oc} at {pc:#x}')
             s._set(out,v); i+=1
         return end

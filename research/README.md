@@ -35,6 +35,10 @@ Good to know:
 
 - `LDM0` / `LDM1` are lifted as stores by the processor files; `fremu.py` does these two by hand. Expect the
   same mistake in Ghidra's decompiler.
+- `LSL Rj,Ri` uses only 4 bits of `Rj` in the processor files, the CPU 5, so shifts by 16 to 31 come out wrong in
+  Ghidra. `fremu.py` corrects this, too.
+- `DIV0S` / `DIV0U` do the whole division in one step in the processor files and `DIV1` to `DIV4S` nothing. The result is
+  right, but a mistake in a sequence of division steps goes unnoticed.
 - Delay slots (`:D`) belong to the branch before them. Never put a hook between the two, or a branch into the slot.
 - Most calls are `ldi:32 address,r12` + `call:D @r12`, the rest `call:D label`. Search for both when you look for callers.
 - For patches, `k5mod/fr.py` is a small assembler. Check its output with `frdis.py`.
