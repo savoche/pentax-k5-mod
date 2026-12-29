@@ -16,35 +16,36 @@ How it works (addresses in the main image at 0x10000000; obj = the Live View obj
   frame on a focus-mode change; they are bypassed (MF_BRANCHES).
 """
 from .fr import Asm
+from .target import A, HX
 
 FRAME_F5 = [    # (address, original, new, what)
-    (0x1034E47A, 'e20b', '9fa0', 'OK (event 5): MF no longer skips the frame-mode code'),
-    (0x1035D31A, 'a81cf31a', 'a82cf21a', 'frame-mode toggle 0x1035D302: enable unless F5 == 2'),
-    (0x10358B5C, 'a81ce204', 'a82ce304', 'zoom apply: start at the frame unless F5 == 2'),
-    (0x10348A4C, 'a81ce20d', 'a82ce30d', 'LV update: keep frame mode unless F5 == 2'),
-    (0x1034F17A, 'e226', '9fa0', 'OK path 0x1034F11E: MF no longer skipped'),
-    (0x1034F188, 'a81ce31e', 'a82ce21e', 'OK path 0x1034F11E: frame unless F5 == 2'),
-    (0x1035A322, 'a81cf372', 'a82cf272', 'zoomed: area follows the frame unless F5 == 2'),
-    (0x103496F6, 'a814e20a', 'a824e30a', 'LV message handler: frame mode stays on unless F5 == 2'),
-    (0x10349AC0, 'a81ce36c', 'a82ce26c', 'LV message handler: state restore unless F5 == 2'),
-    (0x10349F88, 'a81ce32a', 'a82ce22a', 'LV message handler: rect -> pending unless F5 == 2'),
-    (0x1034A0D0, 'a81ce336', 'a82ce236', 'LV message handler: rect -> pending unless F5 == 2'),
-    (0x102AE770, 'e351', 'ef51', 'OK-hold controller: frame-move mode also in MF (bne -> bhi)'),
-    (0x102AE7EE, 'e312', 'ef12', 'OK-hold controller: frame-move mode also in MF (bne -> bhi)'),
+    (A(0x1034E47A), 'e20b', '9fa0', 'OK (event 5): MF no longer skips the frame-mode code'),
+    (A(0x1035D31A), 'a81cf31a', 'a82cf21a', 'frame-mode toggle 0x1035D302: enable unless F5 == 2'),
+    (A(0x10358B5C), 'a81ce204', 'a82ce304', 'zoom apply: start at the frame unless F5 == 2'),
+    (A(0x10348A4C), 'a81ce20d', 'a82ce30d', 'LV update: keep frame mode unless F5 == 2'),
+    (A(0x1034F17A), 'e226', '9fa0', 'OK path 0x1034F11E: MF no longer skipped'),
+    (A(0x1034F188), 'a81ce31e', 'a82ce21e', 'OK path 0x1034F11E: frame unless F5 == 2'),
+    (A(0x1035A322), 'a81cf372', 'a82cf272', 'zoomed: area follows the frame unless F5 == 2'),
+    (A(0x103496F6), 'a814e20a', 'a824e30a', 'LV message handler: frame mode stays on unless F5 == 2'),
+    (A(0x10349AC0), 'a81ce36c', 'a82ce26c', 'LV message handler: state restore unless F5 == 2'),
+    (A(0x10349F88), 'a81ce32a', 'a82ce22a', 'LV message handler: rect -> pending unless F5 == 2'),
+    (A(0x1034A0D0), 'a81ce336', 'a82ce236', 'LV message handler: rect -> pending unless F5 == 2'),
+    (A(0x102AE770), 'e351', 'ef51', 'OK-hold controller: frame-move mode also in MF (bne -> bhi)'),
+    (A(0x102AE7EE), 'e312', 'ef12', 'OK-hold controller: frame-move mode also in MF (bne -> bhi)'),
 ]
 
 MF_BRANCHES = [
-    (0x1035A2D6, 'e318', 'e018', 'frame visibility 0x1035A22E: no MF hide'),
-    (0x10358AB4, 'e209', 'e009', 'magnifier position 0x10358AA0: no MF centring'),
-    (0x10349C66, 'e305', 'e005', 'LV message handler: no MF re-centring of the frame (0x1035DE54)'),
-    (0x1035D0E8, 'e22a', '9fa0', 'placement 0x1035CF5E: no MF arrow erase'),
-    (0x1035D104, 'e31f', '9fa0', 'placement 0x1035CF5E: no MF skip of the arrow draw'),
-    (0x103489A6, 'e20e', 'e00e', 'LV update: no frame hide on AF -> MF (0x1035AA7E)'),
+    (A(0x1035A2D6), 'e318', 'e018', 'frame visibility 0x1035A22E: no MF hide'),
+    (A(0x10358AB4), 'e209', 'e009', 'magnifier position 0x10358AA0: no MF centring'),
+    (A(0x10349C66), 'e305', 'e005', 'LV message handler: no MF re-centring of the frame (0x1035DE54)'),
+    (A(0x1035D0E8), 'e22a', '9fa0', 'placement 0x1035CF5E: no MF arrow erase'),
+    (A(0x1035D104), 'e31f', '9fa0', 'placement 0x1035CF5E: no MF skip of the arrow draw'),
+    (A(0x103489A6), 'e20e', 'e00e', 'LV update: no frame hide on AF -> MF (0x1035AA7E)'),
 ]
 
-MOVE = 0x1035D442                                   # frame move: computes pending +0x304, sends it to contrast AF
-MOVE_CALLERS = (0x1034987A, 0x1034EDEC, 0x1034EDFE)  # each "ldi:32 0x1035D442,r12" (then call:D @r12)
-DRAW = 0x1035D6AC                                   # frame/arrow drawer (obj, 1 = draw)
+MOVE = A(0x1035D442)                                   # frame move: computes pending +0x304, sends it to contrast AF
+MOVE_CALLERS = (A(0x1034987A), A(0x1034EDEC), A(0x1034EDFE))  # each "ldi:32 0x1035D442,r12" (then call:D @r12)
+DRAW = A(0x1035D6AC)                                   # frame/arrow drawer (obj, 1 = draw)
 MOVEW = 0x107D0400                                  # wrapper, in an unused (0xFF) area
 
 
@@ -75,9 +76,9 @@ def build_movew():
 
 def apply(img):
     for a, o, n, _ in FRAME_F5 + MF_BRANCHES:
-        img.put(a, bytes.fromhex(o), bytes.fromhex(n))
+        img.put(a, HX(o), HX(n))
     code = build_movew()
     img.assert_free(MOVEW, 0x200)
     img.put_free(MOVEW, code)
     for c in MOVE_CALLERS:
-        img.put(c, bytes.fromhex('9f8c') + MOVE.to_bytes(4, 'big'), bytes.fromhex('9f8c') + MOVEW.to_bytes(4, 'big'))
+        img.put(c, HX('9f8c') + MOVE.to_bytes(4, 'big'), HX('9f8c') + MOVEW.to_bytes(4, 'big'))

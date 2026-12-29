@@ -14,8 +14,9 @@ Hooks (cave 0x107D1A00; record 0xC003C000 'K5RZ' in the bump-arena tail, only wh
 Tested on a K-5 as tests 24c / 25 / 25b (2026-12-11).
 """
 from .fr import Asm, h, r
+from .target import A, HX, R, V
 
-HWM, GUARD = 0xC0004F54, 0x18000          # bump-arena high-water mark: our RAM (0xC003Cxxx) is free while < GUARD
+HWM, GUARD = R(0xC0004F54), 0x18000          # bump-arena high-water mark: our RAM (0xC003Cxxx) is free while < GUARD
 
 
 def guard(a, tag):
@@ -23,19 +24,24 @@ def guard(a, tag):
     a.ldi32(HWM, 'r12'); a.ld('r12', 'r12'); a.ldi20(GUARD, 'r13'); a.cmp('r13', 'r12'); a.b('bnc', tag)
 
 CAVE = 0x107D1A00
-REC, MAGIC = 0xC003C000, 0x4B355A52        # 'K5RZ'
-NOW = 0x6A01423C
+REC, MAGIC = R(0xC003C000), 0x4B355A52        # 'K5RZ'
+NOW = R(0x6A01423C)
 MAX_AGE = 15000
-SNAP, SNAP_ORIG, SNAP_CONT = 0x1058830E, bytes.fromhex('17818fc08b59c64d'), 0x10588316
-ZOOM, ZOOM_ORIG, ZOOM_CONT = 0x1025FF3E, bytes.fromhex('cf6d01818bb097b0'), 0x1025FF46
-ZTAB = 0x1070D3D2
-SH_LV, SH_AF, SH_FROM, SH_WORDS = 0x738, 0x73C, 0x734, 15
+SNAP, SNAP_ORIG, SNAP_CONT = A(0x1058830E), HX('17818fc08b59c64d'), A(0x10588316)
+ZOOM, ZOOM_ORIG, ZOOM_CONT = A(0x1025FF3E), HX('cf6d01818bb097b0'), A(0x1025FF46)
+ZTAB = A(0x1070D3D2)
+SH_LV, SH_AF, SH_FROM, SH_WORDS = V(0x738, 0x73C), V(0x73C, 0x740), V(0x734, 0x738), 15   # the shot block grew by 4 bytes on the K-5 II
 R_LV = 0x10 + (SH_LV - SH_FROM)            # REC offset of the word holding the LV byte (byte 0 of that word)
 R_AF = 0x10 + (SH_AF - SH_FROM)
 SC_CX, SC_CY, SC_LVL, SC_W, SC_H = 0xF0, 0xF2, 0xF6, 0xF8, 0xFA
 INV720, INV480 = 5965233, 8947849          # ceil(2^32 / 720), ceil(2^32 / 480)
-AFP, AFP_ORIG, AFP_CONT = 0x10585BE6, bytes.fromhex('8b949f8c10568f20'), 0x10585BF2
-AFP_FN = 0x10568F20
+# K-5: the setter's common tail (mov r9,r4; ldi:32 AFP_FN,r12; [call:D @r12; ldi:8 #0,r5]).
+# K-5 II / IIs: the viewfinder case is a function of its own with the tag in r11; the hook is on its tail
+# (ldi:32 AFP_FN,r12; call:D @r12; [ldi:8 #0,r5]) and returns behind the delay slot.
+AFP, AFP_CONT = A(0x10585BE6), A(0x10585BF2)
+AFP_ORIG = V(HX('8b949f8c10568f20'), HX('9f8c10568f209f1c'))
+AFP_TAG = V('r9', 'r11')
+AFP_FN = A(0x10568F20)
 PMARK, P_AGE = 0xA5, 3000
 # AF-point centres as fractions of the frame (exiftool order 1..11). Test 25b: measured from calibration
 # JPEGs IMG18611..18621 (target centroid per point, 50 mm, handheld), then made symmetric about the frame centre:
@@ -208,7 +214,7 @@ def build():
     a.ldi8(0x6C, 'r13'); a.st13('r0', 'r2')
     a.ldi32(NOW, 'r12'); a.ld('r12', 'r0'); a.ldi8(0x70, 'r13'); a.st13('r0', 'r2')
     a.label('Ao')
-    a.mov('r9', 'r4'); a.ldi8(0, 'r5'); a.ldi32(AFP_FN, 'r12'); a.call('r12')
+    a.mov(AFP_TAG, 'r4'); a.ldi8(0, 'r5'); a.ldi32(AFP_FN, 'r12'); a.call('r12')
     a.ldi32(AFP_CONT, 'r12'); a.jmp('r12')
     a.label('PT')
     a.emit(pt_table())

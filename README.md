@@ -93,6 +93,7 @@ export K5_FW=path/to/k5_v116m.zip
 python tests/test_build.py            # build.py gives the reference images above
 python tests/test_web_builder.py      # browser builder == build.py (also with lens lists); also needs node
 python tests/test_research.py         # the research tools; partly without firmware
+python tests/test_port.py             # K-5, and with K52_FW / K52S_FW set to the files also K-5 II / K-5 IIs
 ```
 
 All FR code and every changed branch were checked during development in a p-code emulator of the Fujitsu FR CPU
@@ -115,8 +116,11 @@ research/       tools for developers: USB memory reader, disassembler, emulator,
 ## Porting to other cameras
 
 [docs/porting.md](docs/porting.md) collects what we know about the firmware of the K-5 and its relatives: file format,
-memory map, USB memory reading, button events, settings, and what turned out to be impossible. This mod itself is for
-the K-5 with 1.16 only.
+memory map, USB memory reading, button events, settings, and what turned out to be impossible.
+
+**K-5 II / K-5 IIs (1.07), experimental:** `build.py` also takes `fwdc216b.bin` (K-5 II) and `fwdc218b.bin` (K-5 IIs).
+These builds have **only run in an emulator, never on a camera**, and no way back is known for a camera that doesn't
+start any more. The browser builder and everything marked "works" above are for the K-5 with 1.16 only.
 
 ## Problems and questions
 

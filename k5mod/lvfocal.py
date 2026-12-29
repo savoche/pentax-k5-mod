@@ -23,15 +23,16 @@ focal length for a lens without data and a chosen profile: while choosing ("> na
 change (state +0x18, kernel ms clock); afterwards the focal length again. Tested on a K-5 as tests 20b-30.
 """
 from .fr import Asm, h
+from .target import A, HX, R
 
-HOOK_A, ORIG_A, BACK_A = 0x1035A22E, bytes.fromhex('17810f078ff0a3fe'), 0x1035A236
-HOOK_B, BACK_B = 0x10358DE0, 0x10358E04
-ORIG_B = bytes.fromhex('9f85015d006c9f8c1022fd869f1c')      # first 14 bytes of the 36-byte block (rest left, now dead)
-HOOK_D, ORIG_D, BACK_D = 0x1034871C, bytes.fromhex('17810f048ff08b48'), 0x10348724   # LV update method (vtable +0x8C)
-HOOK_C, ORIG_C = 0x10359B28, bytes.fromhex('9f8c101f698c')   # ldi:32 SETTXT,r12 before call:D @r12; mov r8,r5
-GETEL, SETTXT, SPRINTF, MAGNIFIED = 0x1022FD86, 0x101F698C, 0x106E89DE, 0x1034ABD0
-LCTOR, LSNAP, LFOCAL, LDTOR = 0x104930F2, 0x1049100A, 0x1047B4C2, 0x1049314C
-GETSET, FTABLE, NTABLE = 0x104F7F3C, 0x10771524, 34
+HOOK_A, ORIG_A, BACK_A = A(0x1035A22E), HX('17810f078ff0a3fe'), A(0x1035A236)
+HOOK_B, BACK_B = A(0x10358DE0), A(0x10358E04)
+ORIG_B = HX('9f85015d006c9f8c1022fd869f1c')      # first 14 bytes of the 36-byte block (rest left, now dead)
+HOOK_D, ORIG_D, BACK_D = A(0x1034871C), HX('17810f048ff08b48'), A(0x10348724)   # LV update method (vtable +0x8C)
+HOOK_C, ORIG_C = A(0x10359B28), HX('9f8c101f698c')   # ldi:32 SETTXT,r12 before call:D @r12; mov r8,r5
+GETEL, SETTXT, SPRINTF, MAGNIFIED = A(0x1022FD86), A(0x101F698C), A(0x106E89DE), A(0x1034ABD0)
+LCTOR, LSNAP, LFOCAL, LDTOR = A(0x104930F2), A(0x1049100A), A(0x1047B4C2), A(0x1049314C)
+GETSET, FTABLE, NTABLE = A(0x104F7F3C), A(0x10771524), 34
 EL_C = 0x15D006C
 CAVE = 0x107D0700
 X, Y = 16, 380            # top-left of the text (test 13: y=396 sat too close to the bottom line)
@@ -54,7 +55,7 @@ def show(a, rel, val):     # show(el in rel, val)
 
 # lensprofile variant: where the A-mode state and the profile table are (set by lensprofile)
 LP_CAVE = 0x107D2000
-LP_HWM, LP_GUARD, LP_NOW = 0xC0004F54, 0x18000, 0x6A01423C
+LP_HWM, LP_GUARD, LP_NOW = R(0xC0004F54), 0x18000, R(0x6A01423C)
 LP_SEL, LP_PROF, LP_TS, LP_SHOW_MS = 0x14, 0x10, 0x18, 3000
 LP_FMTS = {'name': b'%s', 'selname': b'> %s', 'selmm': b'> none', 'mm': b'%dmm'}
 
