@@ -68,8 +68,8 @@ def regions(n):
 def transform(data):
     """Obfuscate or deobfuscate a K-5 generation firmware image (the operation is its own inverse)."""
     buf = bytearray(data)
-    if buf[0x60:0x68] != b'Version ':
-        raise ValueError('not a K-5 generation Pentax firmware image (no "Version " at 0x60)')
+    if b'Version ' not in buf[0x58:0x80]:           # after the model name: 0x60 for the K-5, 0x63 for the K-5 II
+        raise ValueError('not a K-5 generation Pentax firmware image (no "Version " in the header)')
     for base, iv, start, length in regions(len(buf)):
         _xor_region(buf, base, iv, start, length)
     return buf
