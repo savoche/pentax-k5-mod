@@ -1,4 +1,4 @@
-"""Load the official K-5 1.16 firmware, patch it safely, and write a flashable image.
+"""Load the official K-5 1.16 firmware (or K-5 II / K-5 IIs 1.07), patch it safely, and write a flashable image.
 
 Nothing from the Ricoh firmware is stored in this repository: every patch is applied to the
 user's own copy and checked byte for byte against what the original is expected to contain.
@@ -6,6 +6,8 @@ user's own copy and checked byte for byte against what the original is expected 
 Update file layout (fwdc209b.bin, 0xA80000 bytes): main Fujitsu FR image at file offset 0 (loaded at
 0x10000000, 0xA00000 bytes; the first 0x100 bytes are a clear-text header), second image at 0xA00000.
 Each image's 32-bit big-endian word sum must be 0; the main image's correction word sits at 0xFC.
+The K-5 II / IIs files have a third image at 0xA80000. Only the main image is ever changed. What differs between
+the cameras is in target.py.
 """
 import hashlib
 import os
@@ -17,17 +19,17 @@ import zipfile
 
 import numpy as np
 
+from . import target
+
 # The (de)obfuscation is done by the separate GPL-2.0 program pfwcrypt/pfwcrypt.py, run as a subprocess on files.
 # It is deliberately not imported, so the two remain separate programs (see NOTICE.md).
 PFWCRYPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'pfwcrypt', 'pfwcrypt.py')
 
 BASE = 0x10000000
-FW_NAME = 'fwdc209b.bin'
-FW_SIZE = 0xA80000
 MAIN = 0xA00000
+IMAGES = (0, 0xA00000, 0xA80000, 0xAC0000)     # borders of the images; the K-5 has only the first two
 # sha256 of the official K-5 firmware 1.16 update file (fwdc209b.bin from Ricoh's k5_v116m.zip)
-K5_116_SHA256 = 'ac347bdcc9f80cce63fe13f7546223616f29812eafec8aaf95ce14da12b7bfd6'
-CKSUM_WORD = 0xFC           # correction word: 32-bit BE word sum of the main image [0, 0xA00000) must be 0
+K5_116_SHA256 = target.MODELS['k5'].sha256
 BOOT = (0x0F0000, 0x100000)  # flash-writer block: never patched
 
 
@@ -48,18 +50,25 @@ def sha256(b):
     return hashlib.sha256(b).hexdigest()
 
 
+def identify(enc):
+    """-> target.Model of an official update file, or None"""
+    s = sha256(enc)
+    return next((m for m in target.MODELS.values() if m.sha256 == s), None)
+
+
 def read_official(path):
     """Return the obfuscated official update file from a .bin or the Ricoh .zip."""
     if str(path).lower().endswith('.zip'):
         with zipfile.ZipFile(path) as z:
-            names = [n for n in z.namelist() if n.lower().endswith(FW_NAME)]
+            fw = tuple(m.fw for m in target.MODELS.values())
+            names = [n for n in z.namelist() if n.lower().endswith(fw)]
             if not names:
-                raise SystemExit(f'{path}: no {FW_NAME} inside')
+                raise SystemExit(f'{path}: no {" / ".join(fw)} inside')
             data = z.read(names[0])
     else:
         data = open(path, 'rb').read()
-    if sha256(data) != K5_116_SHA256:
-        raise SystemExit(f'{path}: this is not the official K-5 firmware 1.16 ({FW_NAME}). '
+    if not identify(data):
+        raise SystemExit(f'{path}: this is not the official K-5 firmware 1.16 (fwdc209b.bin) or K-5 II / IIs 1.07. '
                          'Download k5_v116m.zip from Ricoh Imaging and pass it (or the .bin inside).')
     return data
 
@@ -68,17 +77,28 @@ def wsum(img, lo=0, hi=MAIN):
     return int(np.frombuffer(bytes(img[lo:hi]), '>u4').astype(np.uint64).sum()) & 0xffffffff
 
 
+def sums_ok(img):
+    return all(wsum(img, a, b) == 0 for a, b in zip(IMAGES, IMAGES[1:]) if a < len(img))
+
+
 def decrypt(enc):
     img = transform(enc)
-    assert wsum(img) == 0 and wsum(img, MAIN, FW_SIZE) == 0, 'decrypted image fails its checksum'
-    assert bytes(img[0x60:0x6c]) == b'Version 1.16'
+    m = model_of(img)
+    assert len(img) == m.size and sums_ok(img), 'decrypted image fails its checksum'
+    assert b'Version ' + m.version.encode() in bytes(img[0x60:0x80])
     return img
+
+
+def model_of(img):
+    """-> target.Model of a decrypted image, from the model code in its header"""
+    return next(m for m in target.MODELS.values() if m.model_id == struct.unpack_from('>I', img, 0x10)[0])
 
 
 class Image:
     """A decrypted firmware image with checked patching."""
 
     def __init__(self, dec):
+        self.model = model_of(dec)
         self.ref = bytes(dec)
         self.m = bytearray(dec)
 
@@ -112,11 +132,13 @@ class Image:
 
     def finish(self):
         """Fix the main-image checksum and return the obfuscated, flashable update file."""
-        old = struct.unpack_from('>I', self.m, CKSUM_WORD)[0]
-        struct.pack_into('>I', self.m, CKSUM_WORD, (old - wsum(self.m)) & 0xffffffff)
-        assert wsum(self.m) == 0 and wsum(self.m, MAIN, FW_SIZE) == 0
+        at = self.model.cksum_word
+        old = struct.unpack_from('>I', self.m, at)[0]
+        assert at == 0xFC or old == 0xFFFFFFFF, 'the correction word is in use'
+        struct.pack_into('>I', self.m, at, (old - wsum(self.m)) & 0xffffffff)
+        assert sums_ok(self.m) and self.m[MAIN:] == self.ref[MAIN:]
         enc = transform(self.m)
-        assert len(enc) == FW_SIZE
+        assert len(enc) == self.model.size
         assert transform(enc) == self.m, 'round trip failed'
         return bytes(enc)
 

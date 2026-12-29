@@ -16,6 +16,7 @@ emulator. No Ricoh code or data is included. Please don't share firmware images 
 - [EXIF](#exif)
 - [Dead ends](#dead-ends)
 - [Way of working](#way-of-working)
+- [The K-5 II / K-5 IIs port](#the-k-5-ii--k-5-iis-port)
 
 ## Relatives
 
@@ -24,8 +25,8 @@ looks up the 108 addresses this mod uses outside its own free space: 99 turn up 
 1.07, almost all of them with 64 identical halfwords (apart from addresses in the code). The rest are mostly data
 tables, plus a few functions that exist more than once. The shift grows through the image: +0x474 around 0x1022xxxx,
 +0x1890 in the Live View code (0x1034xxxx), +0x441C in the USB code (0x105Exxxx).
-A port therefore looks realistic, but **nobody has built or flashed one**. RAM addresses, structure offsets, vtables,
-tables and free space still have to be checked one by one.
+The six features **build for both and pass the emulator tests, but nobody has flashed one**; see
+[The K-5 II / K-5 IIs port](#the-k-5-ii--k-5-iis-port).
 
 **K10D:** Penth4x's [k10d-firmware-c](https://github.com/Penth4x/k10d-firmware-c) reconstructs its firmware in C, with
 an emulator that boots it and a GCC for FR code. The K10D also has a main and a control processor, and the updater
@@ -56,7 +57,9 @@ Big-endian, not compressed, obfuscated with a keyed XOR (`pfwcrypt/`).
 - **Checksum:** the sum of all big-endian 32-bit words of each image is 0. The compensation word of the main image is
   at 0xFC, that of the control processor at 0x7C of its image. The camera accepts a modified file with the same
   version number **[camera]**. We found no signature.
-- **Header:** model code at 0x10 (0x1F9 K-5, 0x218 K-5 II), model name, then `Version x.xx`.
+- **Header:** model code at 0x10 (0x1F9 K-5, 0x218 K-5 II, 0x21D K-5 IIs), model name, then `Version x.xx`.
+- **Markers:** the model code twice as 16-bit words, then A55A5AA5, at 0x1F8, 0xFFFF0, 0x7FFFF8, 0x800008 and 0x9FFFF8
+  of the main image, on all three cameras. Leave them alone.
 - **Boot area 0x0F0000–0x0FFFFF: never touch it.** It holds the code that writes the flash, and a rescue loader
   (0x100F0CA4) that needs no working main firmware. Penth4x found it in the K10D
   ([recovery.md](https://github.com/Penth4x/k10d-firmware-c/blob/master/docs/recovery.md)); the K-5's works the same
@@ -187,3 +190,30 @@ constant: 0x119, 0x11E, 0x11F, 0x14F, 0x15B, 0x16D–0x16F, 0x177, 0x17F, 0x182,
 4. Check the original bytes before patching (`k5mod/firmware.py` refuses anything unexpected) and compare the
    finished file with the official one: only the intended bytes and the compensation word may differ.
 5. Change one thing per test build, and keep the official file on a second card.
+
+## The K-5 II / K-5 IIs port
+
+**Emulator only: nothing here has run on a K-5 II or K-5 IIs.**
+
+The feature modules keep their K-5 1.16 addresses. `k5mod/target.py` translates them when a module is loaded for another
+camera; for the K-5 it changes nothing, and the K-5 images are the same as before, byte for byte.
+
+- **Code and tables:** `k5mod/addr_map.json`, K-5 address → [K-5 II, K-5 IIs, how it was found]. Code was found by
+  aligning the images around the address ("code": equal halfwords before + after it), and data and functions by looking
+  at what the matching `ldi:32` instructions load ("refs": how many agree). `research/match.py` works differently and
+  finds 98 of the 107 in exactly one place, always the same one. For the others it finds several places or none (tables),
+  or they are the two below.
+- **K-5 II and K-5 IIs** have the same code, but from about 0x1058xxxx on some of it is 2 or 4 bytes apart. RAM is the same.
+- **RAM** has moved in places: the camera data block with the shutter count is at 0xC006C774, and the buffer whose end
+  holds our state starts at 0xC0023F18 instead of 0xC0023CA4.
+- **Structures:** the block with the Live View byte and the AF frame has grown by 4 bytes (0x738 → 0x73C), and so has the
+  one with the file buffer pointer (0x3A8 → 0x3AC).
+- **AF point (`focuszoom`), the one place with different code:** on the K-5 every case of the MakerNote 0x000E setter ends
+  in a common tail, where the hook is. On the K-5 II / IIs the viewfinder case writes the tag itself, in the function at
+  0x1058DFD8, with the tag in r11 instead of r9. The hook is there. `match.py` finds the old tail, which this case no
+  longer uses.
+- **Checksum:** the compensation is written to 0x7DFFFC, at the end of the free 64 KiB our code is in, so the start-up
+  sector stays as Ricoh shipped it. On the K-5 it stays at 0xFC, as tested.
+
+Still open: somebody who tests it, one small feature first (`zoom6` or `shotcount`). Whether the AF points are numbered as
+on the K-5 is an assumption. The browser builder is for the K-5 only.

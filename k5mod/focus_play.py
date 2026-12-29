@@ -25,9 +25,10 @@ Record: +4 entries, +8 result (1 LV frame, 7 viewfinder point, 8 remembered poin
 Tested on a K-5 as tests 26-30 (2026-12-11).
 """
 from .fr import Asm, h, r
+from .target import A, HX, R, V
 from . import focus_review as RZ
 
-HWM, GUARD = 0xC0004F54, 0x18000          # bump-arena high-water mark: our RAM (0xC003Cxxx) is free while < GUARD
+HWM, GUARD = R(0xC0004F54), 0x18000          # bump-arena high-water mark: our RAM (0xC003Cxxx) is free while < GUARD
 
 
 def guard(a, tag):
@@ -35,16 +36,16 @@ def guard(a, tag):
     a.ldi32(HWM, 'r12'); a.ld('r12', 'r12'); a.ldi20(GUARD, 'r13'); a.cmp('r13', 'r12'); a.b('bnc', tag)
 
 CAVE = 0x107D2400
-REC, MAGIC = 0xC003C100, 0x4B35505A          # 'K5PZ'
+REC, MAGIC = R(0xC003C100), 0x4B35505A          # 'K5PZ'
 REC_END = 0x68
-SM, SM_ORIG = 0x10597AF2, bytes.fromhex('1781c36d9f8c10598f98')
-SM_FN = 0x10598F98
-ENTRY_RP, ZOBJ = 0x10597AE4, 0xC000D818
-SC, SC_ORIG, SC_CONT = 0x10598464, bytes.fromhex('17818ff08b48c30d0080'), 0x1059846E
+SM, SM_ORIG = A(0x10597AF2), HX('1781c36d9f8c10598f98')
+SM_FN = A(0x10598F98)
+ENTRY_RP, ZOBJ = A(0x10597AE4), R(0xC000D818)
+SC, SC_ORIG, SC_CONT = A(0x10598464), HX('17818ff08b48c30d0080'), A(0x1059846E)
 PEND_AGE = 3000
-BUFP = 0xC005F628
-BUF_LO, BUF_HI = 0xC0980000, 0xDFFF0000      # pool 1 (image buffers), leave room for the 64 KiB APP1
-NOW = 0x6A01423C
+BUFP = R(0xC005F628)
+BUF_LO, BUF_HI = R(0xC0980000), 0xDFFF0000      # pool 1 (image buffers), leave room for the 64 KiB APP1
+NOW = R(0x6A01423C)
 MAXN = 200                                   # max IFD entries accepted (K-5 MakerNote: 99)
 
 FAR = []
@@ -297,11 +298,11 @@ def build(diag=False):
 # Entry (8 words): type, caller, ms, (1) old mag << 16 | new mag / (2,3) new pointer, (1) centre before x|y<<16 /
 # (2,3) checksum of the new buffer, (1) centre after / (2,3) 0, [0xC005F628], checksum of that buffer.
 # Checksum = XOR of the first 0x400 bytes (256 words) when the pointer is a plausible pool-1 buffer, else 0xFFFFFFFF.
-DL, DMAG, DN, DSZ = 0xC003C180, 0x4B35504C, 32, 0x20        # 'K5PL' ; +4 count, +8..+0x14 scratch, ring at +0x20
+DL, DMAG, DN, DSZ = R(0xC003C180), 0x4B35504C, 32, 0x20        # 'K5PL' ; +4 count, +8..+0x14 scratch, ring at +0x20
 DRING = 0x20
 DEND = DRING + DN * DSZ
-P1, P1_ORIG, P1_CONT = 0x105A2876, bytes.fromhex('202c9b0d03a8108c'), 0x105A287E      # ld @(r14,8),r12; ldi:20 0x3a8,r13; st r12,@(r13,r8)
-P2, P2_ORIG, P2_CONT = 0x105A2A3E, bytes.fromhex('20209b0d03a81080'), 0x105A2A46      # ld @(r14,8),r0;  ...;           st r0,@(r13,r8)
+P1, P1_ORIG, P1_CONT = A(0x105A2876), HX(V('202c9b0d03a8108c', '202c9b0d03ac108c')), A(0x105A287E)      # ld @(r14,8),r12; ldi:20 0x3a8,r13; st r12,@(r13,r8)
+P2, P2_ORIG, P2_CONT = A(0x105A2A3E), HX(V('20209b0d03a81080', '20209b0d03ac1080')), A(0x105A2A46)      # ld @(r14,8),r0;  ...;           st r0,@(r13,r8)
 
 
 def diag_code(a):
@@ -400,7 +401,7 @@ def prod_code(a, diag):
         if vreg == 'r12':                                              # P1: value stays in r12; cont reloads r13
             a.ldi32(cont, 'r13'); a.jmp('r13')
         else:                                                          # P2: r13 as after the stock store; cont reloads r12
-            a.ldi20(0x3A8, 'r13'); a.ldi32(cont, 'r12'); a.jmp('r12')
+            a.ldi20(V(0x3A8, 0x3AC), 'r13'); a.ldi32(cont, 'r12'); a.jmp('r12')
     # ---------- SC: SetCentre(Z r4, point r5) wrapper ----------
     a.label('SC')
     a.push('rp'); a.push('r4')

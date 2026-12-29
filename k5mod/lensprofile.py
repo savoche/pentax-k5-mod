@@ -37,9 +37,10 @@ Lens list (text, one lens per line; the web builder has the same parser in JavaS
 import re
 
 from .fr import Asm, h, r
+from .target import A, HX, R
 from . import lvfocal
 
-STATE, MAGIC, HWM, GUARD = 0xC003CC80, 0x4B354132, 0xC0004F54, 0x18000   # 'K5A2'
+STATE, MAGIC, HWM, GUARD = R(0xC003CC80), 0x4B354132, R(0xC0004F54), 0x18000   # 'K5A2'
 PROF_TAB = 0x107D1100
 NAME_MAX = 24
 MAX_LENSES = 50
@@ -120,16 +121,16 @@ def table(profs):
     return bytes(b)
 
 
-FWD, FWD_ORIG, FWD_BACK = 0x1022FC6C, bytes.fromhex('17818fe08b488b59'), 0x1022FC74
-FGET, FGET_ORIG, FGET_BACK = 0x104F2406, bytes.fromhex('17810f098ff08b48'), 0x104F240E
-LENSTYPE, MODEGET, SETSET, GETSET, MAGNIFIED = 0x104F1B44, 0x104F1CDE, 0x104F7F28, 0x104F7F3C, 0x1034ABD0
-STAT_SITE, STAT_ORIG, STAT_NEW = 0x1027F39E, bytes.fromhex('c005'), bytes.fromhex('9fa0')
-LV_SITE, LV_ORIG, LV_YES, LV_NO = 0x103534E8, bytes.fromhex('7ff0028ca80ce277'), 0x103534F0, 0x103535DE
-VT_LV, VT_STATUS, VT_INFO = 0x1072BFC4, 0x10708E20, 0x10711130
+FWD, FWD_ORIG, FWD_BACK = A(0x1022FC6C), HX('17818fe08b488b59'), A(0x1022FC74)
+FGET, FGET_ORIG, FGET_BACK = A(0x104F2406), HX('17810f098ff08b48'), A(0x104F240E)
+LENSTYPE, MODEGET, SETSET, GETSET, MAGNIFIED = A(0x104F1B44), A(0x104F1CDE), A(0x104F7F28), A(0x104F7F3C), A(0x1034ABD0)
+STAT_SITE, STAT_ORIG, STAT_NEW = A(0x1027F39E), HX('c005'), HX('9fa0')
+LV_SITE, LV_ORIG, LV_YES, LV_NO = A(0x103534E8), HX('7ff0028ca80ce277'), A(0x103534F0), A(0x103535DE)
+VT_LV, VT_STATUS, VT_INFO = A(0x1072BFC4), A(0x10708E20), A(0x10711130)
 REDRAW_SLOT = 0x1A0
 EV_TOGGLE, EV_FR, EV_FL, EV_RR, EV_RL = 0x10, 0x2D, 0x2E, 0x2F, 0x30
-NOW = 0x6A01423C
-SWCTOR, SWCOPY, SWGET, SWDTOR, SW_PM = 0x10492B90, 0x10490E9A, 0x10492C28, 0x10492BF4, 0x17
+NOW = R(0x6A01423C)
+SWCTOR, SWCOPY, SWGET, SWDTOR, SW_PM = A(0x10492B90), A(0x10490E9A), A(0x10492C28), A(0x10492BF4), 0x17
 SET_EVSTEP, SET_PROF, SET_SRFOCAL = 0xC9, 0x11D, 0x94
 HALF = [10, 12, 14, 17, 20, 24, 28, 35, 40, 45, 56, 67, 80, 95, 110, 130, 160, 190, 220, 270, 320]
 THIRD = [10, 11, 13, 14, 16, 18, 20, 22, 25, 28, 32, 35, 40, 45, 50, 56, 63, 71, 80, 90, 100, 110, 130, 140, 160,
@@ -332,7 +333,7 @@ def build_main(LBL):
     a.emit(FGET_ORIG); a.ldi32(FGET_BACK, 'r12'); a.jmp('r12')
     # ================= L: LV F-number "no aperture" branch =================
     a.label('L')
-    a.emit(bytes.fromhex('7ff0'))
+    a.emit(HX('7ff0'))
     a.ldi20(0x38E, 'r13'); a.ldub13('r8', 'r12'); a.cmpi(0, 'r12'); a.b('bne', 'Ly')
     a.ldi8(0x54, 'r13'); a.ld13('r8', 'r4'); a.cmpi(0, 'r4'); a.b('beq', 'Ln')
     a.ldi32(LENSTYPE, 'r12'); a.call('r12'); a.cmpi(2, 'r4'); a.b('bne', 'Ln')
@@ -354,11 +355,11 @@ def build_main(LBL):
 
 # ---------------------------------------------------------------------------------- EXIF (FNumber, LensModel)
 EXIF_CAVE = 0x107D1800
-APPEND, CTOR, ASET, RATSET = 0x10568A7E, 0x10568E7E, 0x10568F48, 0x10568F34
-E_HOOK, E_ORIG, E_CONT = 0x10580C84, bytes.fromhex('8ba49f8c10568f34'), 0x10580C8C
-D_HOOK, D_ORIG, D_CONT = 0x1058087E, bytes.fromhex('178117080550' '9b01a001'), 0x10580888
-SITES = [0x10577668, 0x1057C2C2, 0x1057C69C, 0x1057EAB0, 0x1065EA38, 0x106AC38C, 0x106AC6E6]
-SITE_ORIG = bytes.fromhex('9f8c10568a7e')
+APPEND, CTOR, ASET, RATSET = A(0x10568A7E), A(0x10568E7E), A(0x10568F48), A(0x10568F34)
+E_HOOK, E_ORIG, E_CONT = A(0x10580C84), HX('8ba49f8c10568f34'), A(0x10580C8C)
+D_HOOK, D_ORIG, D_CONT = A(0x1058087E), HX('178117080550' '9b01a001'), A(0x10580888)
+SITES = [A(0x10577668), A(0x1057C2C2), A(0x1057C69C), A(0x1057EAB0), A(0x1065EA38), A(0x106AC38C), A(0x106AC6E6)]
+SITE_ORIG = HX('9f8c10568a7e')
 LENSMODEL, HIDDEN, NLEN = 0xA434, 0xA4FF, 26
 FLAG = 0x20                      # state +0x20 (STATE 0xC003CC80 + 0x20 < arena end 0xC003CCA4)
 

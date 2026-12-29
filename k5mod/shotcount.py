@@ -12,11 +12,12 @@ which is the current count when the version screen shows at power on. If the mag
 it was.
 """
 from .fr import Asm
+from .target import A, HX, R
 
-HOOK = 0x105E6514                      # ldi:32 0x106E89DE,r12 (then call:D @r12; mov r8,r4)
-SPRINTF = 0x106E89DE
-VER_FMT = 0x10794FE4                   # "VER:%d.%02d"
-BLOCK, MAGIC = 0xC006C3E4, 0xA55A5AA5  # camera data block; shutter count at +4
+HOOK = A(0x105E6514)                      # ldi:32 0x106E89DE,r12 (then call:D @r12; mov r8,r4)
+SPRINTF = A(0x106E89DE)
+VER_FMT = A(0x10794FE4)                   # "VER:%d.%02d"
+BLOCK, MAGIC = R(0xC006C3E4), 0xA55A5AA5  # camera data block; shutter count at +4
 CAVE = 0x107D0600
 FMT = b'VER:%d.%02d %d\x00'
 
@@ -42,4 +43,4 @@ def apply(img):
     code = build()
     img.assert_free(CAVE, 0x100)
     img.put_free(CAVE, code)
-    img.put(HOOK, bytes.fromhex('9f8c') + SPRINTF.to_bytes(4, 'big'), bytes.fromhex('9f8c') + CAVE.to_bytes(4, 'big'))
+    img.put(HOOK, HX('9f8c') + SPRINTF.to_bytes(4, 'big'), HX('9f8c') + CAVE.to_bytes(4, 'big'))
