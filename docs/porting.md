@@ -27,6 +27,10 @@ tables, plus a few functions that exist more than once. The shift grows through 
 A port therefore looks realistic, but **nobody has built or flashed one**. RAM addresses, structure offsets, vtables,
 tables and free space still have to be checked one by one.
 
+**K10D:** Penth4x's [k10d-firmware-c](https://github.com/Penth4x/k10d-firmware-c) reconstructs its firmware in C, with
+an emulator that boots it and a GCC for FR code. The K10D also has a main and a control processor, and the updater
+has much in common with the K-5's. Its `docs/` are worth reading before you start.
+
 **K-7, K-r, K-x, 645D:** not looked at. If they are Fujitsu FR as well, the tools and the way of working should
 apply, but expect to find every address again.
 
@@ -53,15 +57,21 @@ Big-endian, not compressed, obfuscated with a keyed XOR (`pfwcrypt/`).
   at 0xFC, that of the control processor at 0x7C of its image. The camera accepts a modified file with the same
   version number **[camera]**. We found no signature.
 - **Header:** model code at 0x10 (0x1F9 K-5, 0x218 K-5 II), model name, then `Version x.xx`.
-- **Boot area 0x0F0000–0x0FFFFF: never touch it.** It holds the code that writes the flash. We don't know whether
-  it can rescue a camera whose main firmware doesn't start; assume it can't.
+- **Boot area 0x0F0000–0x0FFFFF: never touch it.** It holds the code that writes the flash, and a rescue loader
+  (0x100F0CA4) that needs no working main firmware. Penth4x found it in the K10D
+  ([recovery.md](https://github.com/Penth4x/k10d-firmware-c/blob/master/docs/recovery.md)); the K-5's works the same
+  way, and the K-5 II's code is identical at the same place. It runs only if two input lines have the right level at
+  power-on (0x5A3 bit 6 low, 0x5A8 bit 0 high). It then reads the first 10 MB of the card directly, without a file
+  system, and compares the model code with the one in flash. **Nobody knows yet which lines these are, and it has never
+  been tried**, so still assume that a camera that doesn't start can't be rescued.
 - **Free space** (all 0xFF): 0x107C5796 + 0x3A862 bytes and 0x109E3BEC + 0x1C404. The mod uses the first one.
 - **Menu texts** are strings with 9 subtracted from every byte, so a search for plain text finds nothing.
 
 ## Two processors
 
-- The **main processor** (Fujitsu FR80; Ricoh's texts call it DSP) does Live View, menus, playback, image files
-  and USB.
+- The **main processor** (Fujitsu FR; Ricoh's texts call it DSP) does Live View, menus, playback, image files
+  and USB. We don't know the exact core. The code we walked through uses only instructions that tools for the older
+  FR60 also know, so those tools work here.
 - A separate **control processor** (also FR code) does viewfinder metering and exposure, the metering lever, the mode
   dial and the **aperture lever**.
 - They exchange short messages: sending goes through 0x1048E598, receiving through 0x104919A6. A message has a

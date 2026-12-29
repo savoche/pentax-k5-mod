@@ -38,3 +38,9 @@ Good to know:
 - Delay slots (`:D`) belong to the branch before them. Never put a hook between the two, or a branch into the slot.
 - Most calls are `ldi:32 address,r12` + `call:D @r12`, the rest `call:D label`. Search for both when you look for callers.
 - For patches, `k5mod/fr.py` is a small assembler. Check its output with `frdis.py`.
+
+## Another disassembler
+
+[k10d-firmware-c](https://github.com/Penth4x/k10d-firmware-c) has its own `scripts/frdis.py`: one file, nothing to
+install. On the K-5's code (1.8 million instructions, 20 659 functions) it agrees with ours on every instruction and its
+length; only the notation differs, for example `ldm1 (0x03)` for `ldm1 (r8, r9)`. Neither met an unknown instruction.
