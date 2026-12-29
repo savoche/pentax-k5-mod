@@ -32,6 +32,13 @@ The builder (`k5mod/firmware.py`) only runs `pfwcrypt/pfwcrypt.py` as a subproce
 it would run any other external tool. The browser builder loads `pfwcrypt.js` as a separate script file and
 only calls its one function.
 
+## Research tools
+
+`research/frdis.py` and `research/fremu.py` use pypcode and the FR processor files of
+[ghidra_fujitsu_fr](https://github.com/simeonpilgrim/ghidra_fujitsu_fr) (Apache-2.0). Neither is included; the user
+installs them. `research/k5usb.py` is a Python tool that follows the camera protocol known from
+[pkTriggerCord](https://github.com/asalamon74/pktriggercord), which is not included either.
+
 ## Photo in the documentation
 
 The photo used as the scene in `docs/images/loupe.svg` is © savoche, all rights reserved. It is not covered by the

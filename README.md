@@ -92,11 +92,12 @@ python tests/test_fr.py               # assembler and the flashed code bytes; no
 export K5_FW=path/to/k5_v116m.zip
 python tests/test_build.py            # build.py gives the reference images above
 python tests/test_web_builder.py      # browser builder == build.py (also with lens lists); also needs node
+python tests/test_research.py         # the research tools; partly without firmware
 ```
 
 All FR code and every changed branch were checked during development in a p-code emulator of the Fujitsu FR CPU
 running the real firmware around them (for `focuszoom` also with real K-5 JPEG headers and corrupted ones); that
-research setup is not part of this repository. `tests/test_fr.py` pins the code that was flashed and tested.
+emulator is `research/fremu.py`. `tests/test_fr.py` pins the code that was flashed and tested.
 
 ## Repository layout
 
@@ -105,10 +106,17 @@ build.py        command-line builder
 k5mod/          firmware handling (firmware.py), FR assembler (fr.py), one module per feature
 pfwcrypt/       firmware (de)obfuscation, separate GPL-2.0 tool
 tests/          tests (see above)
-docs/           feature details; lenses-example.txt
+docs/           feature details; porting.md: notes for developers; lenses-example.txt
 docs/builder/   browser builder (GitHub Pages); patch data from tools/export_web.py
 tools/          export_web.py: refreshes the browser builder's patch data
+research/       tools for developers: USB memory reader, disassembler, emulator, address matcher
 ```
+
+## Porting to other cameras
+
+[docs/porting.md](docs/porting.md) collects what we know about the firmware of the K-5 and its relatives: file format,
+memory map, USB memory reading, button events, settings, and what turned out to be impossible. This mod itself is for
+the K-5 with 1.16 only.
 
 ## Problems and questions
 
